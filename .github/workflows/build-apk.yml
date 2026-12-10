@@ -27,15 +27,22 @@ jobs:
       - name: Install Capacitor dependencies
         run: npm install
 
-      - name: Prepare web directory
+      - name: Prepare web directory and assets
         run: |
           mkdir -p www
           cp index.html www/index.html
+          cp assets/logo.png assets/icon-only.png
+          cp assets/logo.png assets/icon-foreground.png
+          cp assets/logo.png assets/splash.png
 
       - name: Initialize Capacitor and add Android platform
         run: |
           npx cap init "Royal Board Club" "com.royalboardclub.game" --web-dir www
           npx cap add android
+
+      - name: Generate Android App Icons & Splash Screens
+        run: |
+          npx capacitor-assets generate --android --iconBackgroundColor '#1a0b0c' --splashBackgroundColor '#1a0b0c'
           npx cap sync android
 
       - name: Enable cleartext/HTTPS & Internet permissions
