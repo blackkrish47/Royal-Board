@@ -1,0 +1,2710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Royal Board Club — Ludo & Snakes & Ladders</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --wood-dark: #3e2211;
+            --wood-mid: #6b3d20;
+            --wood-light: #9c6137;
+            --felt-bg: #1e3f2b;
+            --cream-board: #fdf8ee;
+            --gold-accent: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: radial-gradient(circle at 50% 30%, #2c553b 0%, #152b1d 100%);
+            color: #fdf8ee;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka', cursive, sans-serif;
+        }
+
+        /* Wood Frame & Tabletop Styling */
+        .wood-frame {
+            background: linear-gradient(145deg, #7d4925, #4d2912);
+            box-shadow: 
+                0 20px 50px rgba(0, 0, 0, 0.65),
+                inset 0 2px 4px rgba(255, 255, 255, 0.25),
+                inset 0 -4px 8px rgba(0, 0, 0, 0.5);
+            border: 3px solid #381c0a;
+        }
+
+        .wood-panel {
+            background: linear-gradient(180deg, rgba(62, 34, 17, 0.92), rgba(43, 22, 10, 0.96));
+            border: 2px solid #8a532c;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.12);
+        }
+
+        .board-surface {
+            background-color: var(--cream-board);
+            box-shadow: inset 0 0 25px rgba(139, 90, 43, 0.28);
+        }
+
+        /* 3D Tactile Dice */
+        .dice-scene {
+            width: 68px;
+            height: 68px;
+            perspective: 400px;
+        }
+
+        .dice-cube {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.65s cubic-bezier(0.22, 1.15, 0.38, 1);
+        }
+
+        .dice-cube.rolling {
+            animation: diceTumble 0.45s infinite linear;
+        }
+
+        @keyframes diceTumble {
+            0% { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1.08); }
+            50% { transform: rotateX(180deg) rotateY(220deg) rotateZ(90deg) scale(1.15); }
+            100% { transform: rotateX(360deg) rotateY(360deg) rotateZ(180deg) scale(1.08); }
+        }
+
+        .dice-face {
+            position: absolute;
+            width: 68px;
+            height: 68px;
+            background: linear-gradient(145deg, #ffffff 0%, #ece6d8 100%);
+            border: 2px solid #d4c7b0;
+            border-radius: 14px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.08);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            padding: 9px;
+            gap: 3px;
+        }
+
+        .pip {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #334155, #0f172a);
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.6), 0 1px 0 rgba(255,255,255,0.8);
+            align-self: center;
+            justify-self: center;
+        }
+
+        .pip.red-pip {
+            background: radial-gradient(circle at 35% 35%, #ef4444, #991b1b);
+            width: 15px;
+            height: 15px;
+        }
+
+        .face-1 { transform: rotateY(0deg) translateZ(34px); }
+        .face-2 { transform: rotateY(90deg) translateZ(34px); }
+        .face-3 { transform: rotateY(180deg) translateZ(34px); }
+        .face-4 { transform: rotateY(-90deg) translateZ(34px); }
+        .face-5 { transform: rotateX(90deg) translateZ(34px); }
+        .face-6 { transform: rotateX(-90deg) translateZ(34px); }
+
+        /* Token Animations & Glossy Pawn Look */
+        .game-token {
+            transition: top 0.18s cubic-bezier(0.34, 1.4, 0.64, 1), 
+                        left 0.18s cubic-bezier(0.34, 1.4, 0.64, 1),
+                        transform 0.2s ease;
+            filter: drop-shadow(0 4px 4px rgba(0,0,0,0.42));
+        }
+
+        .token-selectable {
+            cursor: pointer;
+            animation: tokenPulse 1.1s infinite ease-in-out;
+            z-index: 40 !important;
+        }
+
+        @keyframes tokenPulse {
+            0%, 100% { transform: translate(-50%, -55%) scale(1.08); }
+            50% { transform: translate(-50%, -72%) scale(1.24); }
+        }
+
+        .token-ring {
+            animation: ringExpand 1.2s infinite ease-out;
+        }
+
+        @keyframes ringExpand {
+            0% { transform: scale(0.85); opacity: 0.95; }
+            100% { transform: scale(1.65); opacity: 0; }
+        }
+
+        /* Custom Buttons */
+        .btn-gold {
+            background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+            color: #291303;
+            border: 2px solid #fef3c7;
+            box-shadow: 0 5px 0 #92400e, 0 8px 16px rgba(0,0,0,0.35);
+            transition: all 0.12s ease;
+        }
+        .btn-gold:hover:not(:disabled) {
+            filter: brightness(1.06);
+            transform: translateY(-1px);
+        }
+        .btn-gold:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #92400e, 0 4px 8px rgba(0,0,0,0.35);
+        }
+        .btn-gold:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            filter: grayscale(0.4);
+        }
+
+        /* Subtle Board Grid Borders */
+        .ludo-cell {
+            border: 0.5px solid rgba(120, 80, 40, 0.22);
+        }
+        .snl-cell {
+            border: 0.5px solid rgba(120, 80, 40, 0.18);
+        }
+
+        /* Custom Scrollbar for Log */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb { background: rgba(245, 158, 11, 0.5); border-radius: 999px; }
+
+        /* Confetti Canvas */
+        #confettiCanvas {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Floating Emoji Reaction Animation */
+        @keyframes floatReaction {
+            0% { transform: translate(-50%, 10px) scale(0.5); opacity: 0; }
+            15% { transform: translate(-50%, -10px) scale(1.15); opacity: 1; }
+            80% { transform: translate(-50%, -75px) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -105px) scale(0.9); opacity: 0; }
+        }
+        .reaction-bubble {
+            animation: floatReaction 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- Floating Reactions Overlay -->
+    <div id="reactionStage" class="fixed inset-0 pointer-events-none z-50 overflow-hidden"></div>
+
+    <!-- Toast Notification Banner -->
+    <div id="toastBanner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-amber-950/95 border border-amber-400 text-amber-100 text-xs sm:text-sm font-bold shadow-2xl"></div>
+
+    <!-- TOP HEADER BAR -->
+    <header class="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 pb-2 flex items-center justify-between gap-2 z-20">
+        <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg border-2 border-amber-200 text-amber-950 font-display font-bold text-xl">
+                ♛
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-amber-100 leading-none">Royal Board Club</h1>
+                <p id="headerSubtitle" class="text-[11px] sm:text-xs text-emerald-200/80 font-medium mt-0.5">Ludo & Snakes & Ladders</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <span id="onlineRoomPill" class="hidden px-2.5 py-1.5 rounded-xl bg-emerald-950/90 border border-emerald-400/50 text-emerald-200 text-xs font-extrabold tracking-wider flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="headerRoomCode">------</span>
+            </span>
+            <button id="btnRules" class="px-3 py-2 rounded-xl bg-amber-950/70 hover:bg-amber-900/80 border border-amber-500/40 text-amber-100 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+                <span>📜</span><span class="hidden sm:inline">Rules</span>
+            </button>
+            <button id="btnMute" class="p-2 rounded-xl bg-amber-950/70 hover:bg-amber-900/80 border border-amber-500/40 text-amber-100 text-sm transition" title="Toggle Sound">
+                🔊
+            </button>
+            <button id="btnSetupReturn" class="hidden px-3 py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-100 text-xs sm:text-sm font-semibold transition">
+                Leave Match
+            </button>
+        </div>
+    </header>
+
+    <!-- ================= SCREEN 1: SETUP LOBBY ================= -->
+    <main id="setupScreen" class="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-6 py-4 flex flex-col justify-center">
+        <div class="wood-panel rounded-3xl p-5 sm:p-8">
+            <div class="text-center mb-5">
+                <span class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold uppercase tracking-wider mb-2">
+                    Online Multiplayer • Pass & Play • Smart AI
+                </span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-amber-50">Choose Your Tabletop Game</h2>
+                <p class="text-amber-200/75 text-sm mt-1">Play online with friends via Room Code or pass & play on one device.</p>
+            </div>
+
+            <!-- Play Style Tabs: Local vs Online -->
+            <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-black/45 border border-amber-700/50 mb-5">
+                <button type="button" id="tabLocalPlay" class="py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base bg-amber-500 text-amber-950 shadow transition flex items-center justify-center gap-2">
+                    <span>🎲</span> Local / vs AI Bots
+                </button>
+                <button type="button" id="tabOnlinePlay" class="py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base text-amber-200 hover:bg-white/5 transition flex items-center justify-center gap-2">
+                    <span>🌐</span> Online Multiplayer
+                </button>
+            </div>
+
+            <!-- Game Mode Selector -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+                <button type="button" data-mode="ludo" class="mode-card text-left p-4 rounded-2xl border-2 border-amber-400 bg-gradient-to-br from-amber-500/25 to-amber-900/40 transition relative overflow-hidden">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <div class="text-2xl mb-1">🏰</div>
+                            <h3 class="text-xl font-bold text-amber-100">Classic Ludo</h3>
+                            <p class="text-xs text-amber-200/80 mt-1 leading-relaxed">
+                                4 pawns per player. Roll a 6 to deploy, claim safe star sanctuaries, capture rivals for bonus rolls, and race to the Center Crown!
+                            </p>
+                        </div>
+                        <span class="mode-badge px-2.5 py-1 rounded-full bg-amber-400 text-amber-950 text-[11px] font-extrabold">SELECTED</span>
+                    </div>
+                </button>
+
+                <button type="button" data-mode="snl" class="mode-card text-left p-4 rounded-2xl border-2 border-amber-800/60 bg-black/25 hover:border-amber-600/70 transition relative overflow-hidden">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <div class="text-2xl mb-1">🐍🪜</div>
+                            <h3 class="text-xl font-bold text-amber-100">Snakes & Ladders Deluxe</h3>
+                            <p class="text-xs text-amber-200/80 mt-1 leading-relaxed">
+                                Climb golden ladders, dodge venomous vipers, earn bonus rolls on 6, and toggle the chaotic <b>Knockout Bump</b> rule!
+                            </p>
+                        </div>
+                        <span class="mode-badge hidden px-2.5 py-1 rounded-full bg-amber-400 text-amber-950 text-[11px] font-extrabold">SELECTED</span>
+                    </div>
+                </button>
+            </div>
+
+            <!-- Snakes & Ladders Deluxe Rule Toggle -->
+            <div id="snlOptionsBox" class="hidden mb-5 p-3.5 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 flex items-center justify-between gap-3">
+                <div>
+                    <div class="text-sm font-bold text-emerald-200 flex items-center gap-1.5">
+                        <span>💥</span> Knockout Bump Rule
+                    </div>
+                    <p class="text-xs text-emerald-100/70">Landing on an opponent's square bumps them back 5 spaces!</p>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="toggleKnockout" class="sr-only peer" checked>
+                    <div class="w-12 h-6 bg-stone-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-6 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                </label>
+            </div>
+
+            <!-- LOCAL SETUP SECTION -->
+            <div id="localSetupSection">
+                <div class="mb-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <label class="text-sm font-bold text-amber-200 uppercase tracking-wider">Players (2 to 4)</label>
+                        <div class="inline-flex rounded-xl bg-black/40 p-1 border border-amber-700/50">
+                            <button type="button" data-count="2" class="count-btn px-3.5 py-1 rounded-lg text-xs font-bold text-amber-200 transition">2 Players</button>
+                            <button type="button" data-count="3" class="count-btn px-3.5 py-1 rounded-lg text-xs font-bold text-amber-200 transition">3 Players</button>
+                            <button type="button" data-count="4" class="count-btn px-3.5 py-1 rounded-lg text-xs font-bold bg-amber-500 text-amber-950 transition">4 Players</button>
+                        </div>
+                    </div>
+
+                    <div id="playerConfigGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+
+                <button id="btnStartGame" class="w-full btn-gold py-4 rounded-2xl font-display font-bold text-xl tracking-wide flex items-center justify-center gap-2">
+                    <span>🎲</span> Start Local Match
+                </button>
+            </div>
+
+            <!-- ONLINE MULTIPLAYER LOBBY ENTRY SECTION -->
+            <div id="onlineSetupSection" class="hidden space-y-4">
+                <div class="p-4 rounded-2xl bg-black/35 border border-amber-500/30">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-amber-300 mb-1.5">Your Display Name</label>
+                    <input type="text" id="onlinePlayerName" maxlength="14" placeholder="Enter your royal name..."
+                        class="w-full bg-white/10 border border-white/20 rounded-xl px-3.5 py-2.5 text-sm sm:text-base font-bold text-white focus:outline-none focus:border-amber-400">
+                    <div class="mt-2 flex items-center justify-between text-[11px] text-amber-200/60">
+                        <span>Player ID: <span id="displayUserId" class="font-mono text-amber-200/90">Connecting...</span></span>
+                        <span id="onlineConnStatus" class="text-emerald-300 font-semibold">● Cloud Ready</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Create Room Card -->
+                    <div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-950/70 to-black/40 border border-emerald-500/40 flex flex-col justify-between gap-3">
+                        <div>
+                            <h3 class="font-display font-bold text-lg text-emerald-200 flex items-center gap-2">
+                                <span>✨</span> Host a New Room
+                            </h3>
+                            <p class="text-xs text-emerald-100/75 mt-1">
+                                Generate a 6-character Room Code to invite up to 3 friends, or fill empty seats with AI bots.
+                            </p>
+                        </div>
+                        <button type="button" id="btnCreateRoom" class="w-full btn-gold py-3 rounded-xl font-display font-bold text-base flex items-center justify-center gap-2">
+                            <span>🏰</span> Create Online Room
+                        </button>
+                    </div>
+
+                    <!-- Join Room Card -->
+                    <div class="p-4 rounded-2xl bg-gradient-to-br from-sky-950/70 to-black/40 border border-sky-500/40 flex flex-col justify-between gap-3">
+                        <div>
+                            <h3 class="font-display font-bold text-lg text-sky-200 flex items-center gap-2">
+                                <span>🔑</span> Join Friend's Room
+                            </h3>
+                            <p class="text-xs text-sky-100/75 mt-1 mb-2">
+                                Enter the 6-character code shared by your host.
+                            </p>
+                            <input type="text" id="joinRoomCodeInput" maxlength="6" placeholder="E.G. K7M9P2"
+                                class="w-full uppercase tracking-[0.25em] text-center font-mono text-lg font-extrabold bg-black/50 border border-sky-400/50 rounded-xl px-3 py-2 text-amber-300 focus:outline-none focus:border-amber-400">
+                        </div>
+                        <button type="button" id="btnJoinRoom" class="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-display font-bold text-base shadow-lg border border-sky-300/40 transition flex items-center justify-center gap-2">
+                            <span>🚀</span> Join Room
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ================= SCREEN 1B: ONLINE WAITING ROOM LOBBY ================= -->
+    <main id="waitingLobbyScreen" class="hidden flex-1 w-full max-w-3xl mx-auto px-3 sm:px-6 py-4 flex flex-col justify-center">
+        <div class="wood-panel rounded-3xl p-5 sm:p-8">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/25 pb-4 mb-5">
+                <div>
+                    <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold uppercase tracking-wider">
+                        Live Multiplayer Waiting Room
+                    </span>
+                    <h2 id="lobbyGameModeTitle" class="text-2xl sm:text-3xl font-display font-bold text-white mt-1">Classic Ludo Room</h2>
+                </div>
+
+                <!-- Shareable Room Code Box -->
+                <div class="flex items-center gap-2 bg-black/50 border-2 border-amber-400/60 rounded-2xl px-3.5 py-2">
+                    <div>
+                        <div class="text-[10px] uppercase tracking-wider text-amber-300/80 font-bold">Room Code</div>
+                        <div id="lobbyRoomCodeDisplay" class="font-mono text-xl sm:text-2xl font-extrabold tracking-[0.2em] text-amber-300">------</div>
+                    </div>
+                    <button type="button" id="btnCopyRoomCode" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold text-xs shadow transition flex items-center gap-1">
+                        <span>📋</span> Copy
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4 Seat Slots Grid -->
+            <div class="mb-5">
+                <div class="flex items-center justify-between mb-2.5">
+                    <span class="text-xs font-bold uppercase tracking-wider text-amber-200">Table Seats (2–4 Players)</span>
+                    <span id="lobbySeatCountText" class="text-xs text-emerald-300 font-semibold">1 / 4 Seated</span>
+                </div>
+                <div id="lobbySeatsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- Populated live from Firestore -->
+                </div>
+            </div>
+
+            <!-- Host Controls vs Guest Status -->
+            <div id="lobbyHostControls" class="hidden space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-black/35 border border-amber-500/25">
+                    <div class="text-xs text-amber-100/85">
+                        <span class="font-bold text-amber-300">Host Tip:</span> Waiting on friends? Fill open seats with Smart AI Bots or start once 2+ players are ready!
+                    </div>
+                    <button type="button" id="btnToggleFillBots" class="px-3 py-1.5 rounded-xl bg-sky-600/30 hover:bg-sky-600/50 border border-sky-400/50 text-sky-200 text-xs font-bold transition shrink-0">
+                        🤖 Fill Empty Seats with AI
+                    </button>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <button type="button" id="btnLeaveLobby" class="py-3.5 px-5 rounded-2xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-100 font-display font-bold text-base transition">
+                        Leave Room
+                    </button>
+                    <button type="button" id="btnHostStartOnlineMatch" class="flex-1 btn-gold py-3.5 rounded-2xl font-display font-bold text-lg tracking-wide flex items-center justify-center gap-2">
+                        <span>🚀</span> Start Online Match
+                    </button>
+                </div>
+            </div>
+
+            <div id="lobbyGuestControls" class="hidden flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-2xl bg-black/35 border border-amber-500/25">
+                <div class="flex items-center gap-2.5 text-sm text-amber-100">
+                    <span class="w-3 h-3 rounded-full bg-amber-400 animate-ping"></span>
+                    <span>Waiting for the room host to start the match...</span>
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <button type="button" id="btnGuestToggleReady" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow transition">
+                        ✓ Ready
+                    </button>
+                    <button type="button" id="btnGuestLeaveLobby" class="px-4 py-2.5 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-100 font-bold text-xs transition">
+                        Leave
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ================= SCREEN 2: ACTIVE GAME TABLE ================= -->
+    <main id="gameScreen" class="hidden flex-1 w-full max-w-6xl mx-auto px-2 sm:px-5 pb-4 pt-1 flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-4">
+        
+        <!-- LEFT / TOP: BOARD CONTAINER -->
+        <div class="w-full max-w-[560px] lg:max-w-[600px] flex flex-col items-center justify-center">
+            <div class="wood-frame p-2.5 sm:p-4 rounded-2xl sm:rounded-3xl w-full aspect-square relative">
+                <!-- Inner Board Canvas/Grid -->
+                <div id="boardContainer" class="board-surface w-full h-full rounded-xl relative overflow-hidden">
+                    <!-- Grid cells rendered here -->
+                    <div id="boardGrid" class="w-full h-full grid"></div>
+                    
+                    <!-- SVG Overlay for Snakes, Ladders & Ludo Home Triangles -->
+                    <svg id="boardSvgOverlay" class="absolute inset-0 w-full h-full pointer-events-none z-10" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
+                    
+                    <!-- Dynamic Tokens Layer -->
+                    <div id="tokensLayer" class="absolute inset-0 w-full h-full pointer-events-none z-20"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT / BOTTOM: CONTROLS, DICE, PLAYER CARDS & LOG -->
+        <div class="w-full max-w-[560px] lg:w-88 xl:w-96 flex flex-col gap-3 justify-between">
+            
+            <!-- Active Turn & Dice Control Deck -->
+            <div class="wood-panel rounded-2xl p-4 flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-3">
+                    <!-- Current Player Banner -->
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div id="turnColorBadge" class="w-11 h-11 rounded-2xl flex items-center justify-center text-xl font-bold shadow-md border-2 border-white/80 shrink-0">
+                            👑
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span id="turnPlayerName" class="font-display font-bold text-lg sm:text-xl text-white truncate">Crimson</span>
+                                <span id="turnBotTag" class="hidden px-1.5 py-0.5 rounded bg-sky-500/30 border border-sky-400/50 text-sky-200 text-[10px] font-bold">BOT</span>
+                            </div>
+                            <p id="turnInstruction" class="text-xs text-amber-200/90 font-medium truncate">Tap Roll Dice to start turn!</p>
+                        </div>
+                    </div>
+
+                    <!-- 3D Dice Box -->
+                    <div class="dice-scene shrink-0" id="diceClickTarget">
+                        <div id="diceCube" class="dice-cube">
+                            <!-- Face 1 -->
+                            <div class="dice-face face-1">
+                                <span></span><span></span><span></span>
+                                <span></span><span class="pip red-pip"></span><span></span>
+                                <span></span><span></span><span></span>
+                            </div>
+                            <!-- Face 2 -->
+                            <div class="dice-face face-2">
+                                <span class="pip"></span><span></span><span></span>
+                                <span></span><span></span><span></span>
+                                <span></span><span></span><span class="pip"></span>
+                            </div>
+                            <!-- Face 3 -->
+                            <div class="dice-face face-3">
+                                <span class="pip"></span><span></span><span></span>
+                                <span></span><span class="pip"></span><span></span>
+                                <span></span><span></span><span class="pip"></span>
+                            </div>
+                            <!-- Face 4 -->
+                            <div class="dice-face face-4">
+                                <span class="pip"></span><span></span><span class="pip"></span>
+                                <span></span><span></span><span></span>
+                                <span class="pip"></span><span></span><span class="pip"></span>
+                            </div>
+                            <!-- Face 5 -->
+                            <div class="dice-face face-5">
+                                <span class="pip"></span><span></span><span class="pip"></span>
+                                <span></span><span class="pip"></span><span></span>
+                                <span class="pip"></span><span></span><span class="pip"></span>
+                            </div>
+                            <!-- Face 6 -->
+                            <div class="dice-face face-6">
+                                <span class="pip"></span><span></span><span class="pip"></span>
+                                <span class="pip"></span><span></span><span class="pip"></span>
+                                <span class="pip"></span><span></span><span class="pip"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <button id="btnRollDice" class="w-full btn-gold py-3 rounded-xl font-display font-bold text-lg tracking-wide flex items-center justify-center gap-2">
+                    <span>🎲</span> Roll Dice
+                </button>
+            </div>
+
+            <!-- Players Scoreboard Cards -->
+            <div id="scoreboardGrid" class="grid grid-cols-2 gap-2">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- Quick Emoji Reactions Bar -->
+            <div class="wood-panel rounded-2xl px-3 py-2 flex items-center justify-between gap-1">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300/80 mr-1">React:</span>
+                <div class="flex items-center gap-1 sm:gap-1.5 flex-1 justify-around">
+                    <button type="button" data-emoji="👏" class="emoji-btn text-lg sm:text-xl hover:scale-125 active:scale-95 transition p-1 rounded-lg hover:bg-white/10">👏</button>
+                    <button type="button" data-emoji="😂" class="emoji-btn text-lg sm:text-xl hover:scale-125 active:scale-95 transition p-1 rounded-lg hover:bg-white/10">😂</button>
+                    <button type="button" data-emoji="😱" class="emoji-btn text-lg sm:text-xl hover:scale-125 active:scale-95 transition p-1 rounded-lg hover:bg-white/10">😱</button>
+                    <button type="button" data-emoji="🔥" class="emoji-btn text-lg sm:text-xl hover:scale-125 active:scale-95 transition p-1 rounded-lg hover:bg-white/10">🔥</button>
+                    <button type="button" data-emoji="🐍" class="emoji-btn text-lg sm:text-xl hover:scale-125 active:scale-95 transition p-1 rounded-lg hover:bg-white/10">🐍</button>
+                    <button type="button" data-emoji="👑" class="emoji-btn text-lg sm:text-xl hover:scale-125 active:scale-95 transition p-1 rounded-lg hover:bg-white/10">👑</button>
+                </div>
+            </div>
+
+            <!-- Live Game Ticker / Log -->
+            <div class="wood-panel rounded-2xl p-3 flex-1 min-h-[100px] max-h-[165px] flex flex-col">
+                <div class="flex items-center justify-between border-b border-amber-500/20 pb-1.5 mb-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300/90">📜 Match Chronicles</span>
+                    <span id="turnCounterBadge" class="text-[11px] font-semibold text-amber-200/70">Round 1</span>
+                </div>
+                <div id="gameLog" class="flex-1 overflow-y-auto space-y-1.5 text-xs pr-1">
+                    <!-- Log entries -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ================= MODAL: RULES DRAWER ================= -->
+    <div id="rulesModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="wood-panel rounded-3xl max-w-lg w-full p-6 max-h-[85vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-amber-500/30 pb-3 mb-4">
+                <h3 class="text-2xl font-display font-bold text-amber-200">📜 Royal Rulebook</h3>
+                <button id="closeRules" class="w-8 h-8 rounded-full bg-amber-950 text-amber-200 hover:bg-amber-800 flex items-center justify-center font-bold">✕</button>
+            </div>
+            <div class="space-y-4 text-sm text-amber-100/90 leading-relaxed">
+                <div class="p-3.5 rounded-2xl bg-black/30 border border-amber-500/20">
+                    <h4 class="font-bold text-amber-300 text-base mb-1">🏰 Classic Ludo</h4>
+                    <ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm">
+                        <li>Roll a <b>6</b> to bring a pawn out of your Home Yard onto your colored start square.</li>
+                        <li>Rolling a <b>6</b> awards a <b>Bonus Roll</b> (three consecutive 6s forfeits the turn).</li>
+                        <li>Landing on an opponent's pawn on any non-star square <b>captures</b> it back to their yard and grants you a <b>Bonus Roll</b>!</li>
+                        <li><b>Star Squares (★)</b> and colored starting squares are Safe Zones where pawns cannot be captured.</li>
+                        <li>Enter your colored Home Column and roll the exact count to reach the <b>Center Crown</b>. First player to get all 4 pawns home wins!</li>
+                    </ul>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-black/30 border border-emerald-500/20">
+                    <h4 class="font-bold text-emerald-300 text-base mb-1">🐍🪜 Snakes & Ladders Deluxe</h4>
+                    <ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm">
+                        <li>Race from square <b>1</b> to <b>100</b>. Rolling a <b>6</b> grants a bonus roll!</li>
+                        <li>Land at the base of a <b>Golden Ladder</b> to climb higher immediately.</li>
+                        <li>Land on a <b>Serpent's Head</b> and slide down to its tail.</li>
+                        <li><b>Knockout Bump (Optional):</b> Landing on another player's square bumps them backward 5 spaces!</li>
+                        <li>You must roll the exact number needed to land on <b>100</b> (overshooting bounces you back).</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MODAL: VICTORY CELEBRATION ================= -->
+    <div id="victoryModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="wood-panel rounded-3xl max-w-md w-full p-6 text-center relative overflow-hidden">
+            <div class="text-5xl mb-2 animate-bounce">🏆</div>
+            <span class="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-300 text-xs font-extrabold uppercase tracking-wider">
+                Grand Champion
+            </span>
+            <h2 id="winnerTitle" class="text-3xl sm:text-4xl font-display font-bold text-white mt-2">Crimson Wins!</h2>
+            <p id="winnerSubtitle" class="text-sm text-amber-200/80 mt-1">A royal masterclass on the tabletop.</p>
+
+            <div id="victoryStatsGrid" class="grid grid-cols-3 gap-2 my-5">
+                <!-- Populated dynamically -->
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <button id="btnPlayAgain" class="flex-1 btn-gold py-3.5 rounded-xl font-display font-bold text-base">
+                    🔄 Rematch
+                </button>
+                <button id="btnBackLobby" class="flex-1 py-3.5 rounded-xl bg-amber-950/90 hover:bg-amber-900 border border-amber-500/40 text-amber-100 font-display font-bold text-base transition">
+                    ⚙️ Setup Lobby
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        /**
+         * ============================================================================
+         * FIREBASE CLOUD MULTIPLAYER INITIALIZATION
+         * ============================================================================
+         */
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'royal-board-club';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        let app = null;
+        let auth = null;
+        let db = null;
+        let currentUser = null;
+        let roomUnsubscribe = null;
+
+        async function initFirebase() {
+            if (!firebaseConfig) {
+                document.getElementById('onlineConnStatus').textContent = '● Offline Mode Only';
+                document.getElementById('onlineConnStatus').className = 'text-amber-300 font-semibold';
+                return;
+            }
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        currentUser = user;
+                        document.getElementById('displayUserId').textContent = user.uid;
+                        document.getElementById('onlineConnStatus').textContent = '● Cloud Connected';
+                        const nameInp = document.getElementById('onlinePlayerName');
+                        if (!nameInp.value) {
+                            nameInp.value = `Royal_${user.uid.slice(0, 4).toUpperCase()}`;
+                        }
+                    }
+                });
+            } catch (err) {
+                console.error("Firebase init error:", err);
+                document.getElementById('onlineConnStatus').textContent = '● Connection Error';
+                document.getElementById('onlineConnStatus').className = 'text-rose-400 font-semibold';
+            }
+        }
+
+        function getRoomDocRef(roomCode) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'royal_rooms', roomCode);
+        }
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById('toastBanner');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(el._timer);
+            el._timer = setTimeout(() => el.classList.add('hidden'), 2600);
+        }
+
+        /**
+         * ============================================================================
+         * WEB AUDIO SYNTHESIZER (No external audio files required)
+         * ============================================================================
+         */
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playTone(freq, type = 'sine', duration = 0.12, vol = 0.18, delay = 0) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(this.ctx.currentTime + delay);
+                osc.stop(this.ctx.currentTime + delay + duration);
+            }
+
+            diceRoll() {
+                for (let i = 0; i < 6; i++) {
+                    this.playTone(180 + Math.random() * 240, 'triangle', 0.055, 0.14, i * 0.065);
+                }
+            }
+
+            step() {
+                this.playTone(440, 'sine', 0.07, 0.12);
+            }
+
+            sixRolled() {
+                this.playTone(523.25, 'triangle', 0.12, 0.18, 0);
+                this.playTone(659.25, 'triangle', 0.12, 0.18, 0.08);
+                this.playTone(783.99, 'triangle', 0.2, 0.2, 0.16);
+            }
+
+            ladderClimb() {
+                const notes = [392, 440, 493.88, 523.25, 587.33, 659.25, 783.99];
+                notes.forEach((n, idx) => this.playTone(n, 'triangle', 0.11, 0.16, idx * 0.06));
+            }
+
+            snakeSlide() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(520, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(110, this.ctx.currentTime + 0.55);
+
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.58);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.6);
+            }
+
+            capture() {
+                this.playTone(160, 'sawtooth', 0.16, 0.22, 0);
+                this.playTone(95, 'square', 0.22, 0.22, 0.08);
+            }
+
+            homeGoal() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+                    this.playTone(n, 'sine', 0.18, 0.2, i * 0.09);
+                });
+            }
+
+            victory() {
+                const fanfare = [523.25, 523.25, 523.25, 659.25, 783.99, 659.25, 1046.5];
+                const times = [0, 0.13, 0.26, 0.4, 0.55, 0.72, 0.9];
+                fanfare.forEach((n, i) => this.playTone(n, 'triangle', 0.28, 0.24, times[i]));
+            }
+        }
+
+        const sfx = new SoundFX();
+
+        /**
+         * ============================================================================
+         * PLAYER THEMES & CONFIGURATION
+         * ============================================================================
+         */
+        const PLAYER_THEMES = [
+            {
+                id: 0,
+                defaultName: 'Crimson',
+                colorName: 'Crimson Red',
+                hex: '#e11d48',
+                darkHex: '#9f1239',
+                lightBg: '#ffe4e6',
+                badgeClass: 'bg-rose-600 text-white',
+                borderClass: 'border-rose-400',
+                textClass: 'text-rose-300'
+            },
+            {
+                id: 1,
+                defaultName: 'Emerald',
+                colorName: 'Emerald Green',
+                hex: '#10b981',
+                darkHex: '#065f46',
+                lightBg: '#d1fae5',
+                badgeClass: 'bg-emerald-600 text-white',
+                borderClass: 'border-emerald-400',
+                textClass: 'text-emerald-300'
+            },
+            {
+                id: 2,
+                defaultName: 'Golden',
+                colorName: 'Golden Yellow',
+                hex: '#f59e0b',
+                darkHex: '#b45309',
+                lightBg: '#fef3c7',
+                badgeClass: 'bg-amber-500 text-amber-950',
+                borderClass: 'border-amber-300',
+                textClass: 'text-amber-300'
+            },
+            {
+                id: 3,
+                defaultName: 'Royal',
+                colorName: 'Royal Blue',
+                hex: '#2563eb',
+                darkHex: '#1e40af',
+                lightBg: '#dbeafe',
+                badgeClass: 'bg-blue-600 text-white',
+                borderClass: 'border-blue-400',
+                textClass: 'text-blue-300'
+            }
+        ];
+
+        /**
+         * ============================================================================
+         * LUDO BOARD GEOMETRY (15x15 Grid)
+         * ============================================================================
+         * Clockwise 52-tile outer track coordinates [row, col] (0-indexed)
+         */
+        const LUDO_MAIN_TRACK = [
+            // Red start arm going right (bottom of top-left yard) -> indices 0..4
+            [6, 1], [6, 2], [6, 3], [6, 4], [6, 5],
+            // Up into top arm left col -> indices 5..10
+            [5, 6], [4, 6], [3, 6], [2, 6], [1, 6], [0, 6],
+            // Top bridge -> index 11
+            [0, 7],
+            // Down top arm right col -> indices 12..17 (index 13 is Green start [1,8])
+            [0, 8], [1, 8], [2, 8], [3, 8], [4, 8], [5, 8],
+            // Right into right arm top row -> indices 18..23
+            [6, 9], [6, 10], [6, 11], [6, 12], [6, 13], [6, 14],
+            // Right bridge -> index 24
+            [7, 14],
+            // Left along right arm bottom row -> indices 25..30 (index 26 is Yellow start [8,13])
+            [8, 14], [8, 13], [8, 12], [8, 11], [8, 10], [8, 9],
+            // Down into bottom arm right col -> indices 31..36
+            [9, 8], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8],
+            // Bottom bridge -> index 37
+            [14, 7],
+            // Up bottom arm left col -> indices 38..43 (index 39 is Blue start [13,6])
+            [14, 6], [13, 6], [12, 6], [11, 6], [10, 6], [9, 6],
+            // Left into left arm bottom row -> indices 44..49
+            [8, 5], [8, 4], [8, 3], [8, 2], [8, 1], [8, 0],
+            // Left bridge -> index 50
+            [7, 0],
+            // Step before Red start -> index 51
+            [6, 0]
+        ];
+
+        // Start index on LUDO_MAIN_TRACK for each player seat (0: Red, 1: Green, 2: Yellow, 3: Blue)
+        const LUDO_START_INDEX = [0, 13, 26, 39];
+
+        // Safe indices on LUDO_MAIN_TRACK (4 colored starts + 4 star squares)
+        const LUDO_SAFE_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+
+        // Home stretch coordinates (5 colored cells + 1 final center triangle target)
+        const LUDO_HOME_PATHS = [
+            // Player 0 (Red - Left)
+            [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [7, 6.35]],
+            // Player 1 (Green - Top)
+            [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6.35, 7]],
+            // Player 2 (Yellow - Right)
+            [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9], [7, 7.65]],
+            // Player 3 (Blue - Bottom)
+            [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [7.65, 7]]
+        ];
+
+        // Yard slot positions [row, col] for the 4 pawns of each player
+        const LUDO_YARD_SLOTS = [
+            // Player 0 (Red - Top Left 0..5, 0..5)
+            [[1.8, 1.8], [1.8, 3.2], [3.2, 1.8], [3.2, 3.2]],
+            // Player 1 (Green - Top Right 0..5, 9..14)
+            [[1.8, 10.8], [1.8, 12.2], [3.2, 10.8], [3.2, 12.2]],
+            // Player 2 (Yellow - Bottom Right 9..14, 9..14)
+            [[10.8, 10.8], [10.8, 12.2], [12.2, 10.8], [12.2, 12.2]],
+            // Player 3 (Blue - Bottom Left 9..14, 0..5)
+            [[10.8, 1.8], [10.8, 3.2], [12.2, 1.8], [12.2, 3.2]]
+        ];
+
+        /**
+         * ============================================================================
+         * SNAKES & LADDERS DELUXE CONFIGURATION (1..100)
+         * ============================================================================
+         */
+        const SNL_LADDERS = {
+            4: 25,
+            9: 31,
+            20: 42,
+            28: 64,
+            40: 59,
+            51: 72,
+            63: 81,
+            71: 91
+        };
+
+        const SNL_SNAKES = {
+            17: 6,
+            34: 12,
+            47: 26,
+            56: 37,
+            68: 45,
+            84: 58,
+            93: 69,
+            98: 77
+        };
+
+        /**
+         * ============================================================================
+         * GAME STATE
+         * ============================================================================
+         */
+        const state = {
+            playStyle: 'local', // 'local' | 'online'
+            roomCode: null,
+            isHost: false,
+            lastSyncedRollId: null,
+            lastSyncedReactionId: null,
+            lastSyncedMoveId: null,
+            mode: 'ludo', // 'ludo' | 'snl'
+            playerCount: 4,
+            knockoutRule: true,
+            setupRoster: [
+                { name: 'Crimson', isBot: false },
+                { name: 'Emerald', isBot: true },
+                { name: 'Golden', isBot: true },
+                { name: 'Royal', isBot: true }
+            ],
+            players: [],
+            currentPlayerIdx: 0,
+            diceValue: 6,
+            consecutiveSixes: 0,
+            phase: 'IDLE', // 'IDLE' | 'ROLLING' | 'SELECT_TOKEN' | 'ANIMATING' | 'GAME_OVER'
+            validTokenIds: [],
+            roundCount: 1,
+            logHistory: [],
+            botTimer: null
+        };
+
+        /**
+         * ============================================================================
+         * SETUP LOBBY & ONLINE ROOM MANAGEMENT
+         * ============================================================================
+         */
+        function renderSetupRoster() {
+            const grid = document.getElementById('playerConfigGrid');
+            grid.innerHTML = '';
+
+            // Seat mapping: if 2 players in Ludo, use diagonal opposite corners (0 Red & 2 Yellow) for fairness!
+            const activeSeatIndices = (state.mode === 'ludo' && state.playerCount === 2)
+                ? [0, 2]
+                : Array.from({ length: state.playerCount }, (_, i) => i);
+
+            activeSeatIndices.forEach((seatIdx, displayIdx) => {
+                const theme = PLAYER_THEMES[seatIdx];
+                const config = state.setupRoster[seatIdx];
+
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-2xl bg-black/35 border ${theme.borderClass}/50 flex items-center gap-3`;
+                card.innerHTML = `
+                    <div class="w-10 h-10 rounded-xl ${theme.badgeClass} flex items-center justify-center font-display font-bold text-base shrink-0 shadow">
+                        P${displayIdx + 1}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <input type="text" maxlength="12" value="${config.name}" data-seat="${seatIdx}"
+                            class="roster-name-input w-full bg-white/10 border border-white/15 rounded-lg px-2.5 py-1 text-sm font-bold text-white focus:outline-none focus:border-amber-400"
+                            placeholder="${theme.defaultName}">
+                        <div class="text-[11px] ${theme.textClass} font-medium mt-0.5">${theme.colorName}</div>
+                    </div>
+                    <button type="button" data-seat="${seatIdx}" class="roster-type-btn px-2.5 py-1.5 rounded-xl text-xs font-bold border transition shrink-0 ${
+                        config.isBot 
+                        ? 'bg-sky-500/20 border-sky-400/50 text-sky-200' 
+                        : 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                    }">
+                        ${config.isBot ? '🤖 AI Bot' : '👤 Human'}
+                    </button>
+                `;
+                grid.appendChild(card);
+            });
+
+            document.querySelectorAll('.roster-name-input').forEach(inp => {
+                inp.addEventListener('input', (e) => {
+                    const seat = parseInt(e.target.dataset.seat, 10);
+                    state.setupRoster[seat].name = e.target.value.trim() || PLAYER_THEMES[seat].defaultName;
+                });
+            });
+
+            document.querySelectorAll('.roster-type-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const seat = parseInt(e.currentTarget.dataset.seat, 10);
+                    state.setupRoster[seat].isBot = !state.setupRoster[seat].isBot;
+                    sfx.step();
+                    renderSetupRoster();
+                });
+            });
+        }
+
+        function initLobbyListeners() {
+            // Play style switcher (Local vs Online)
+            const tabLocal = document.getElementById('tabLocalPlay');
+            const tabOnline = document.getElementById('tabOnlinePlay');
+
+            tabLocal.addEventListener('click', () => {
+                state.playStyle = 'local';
+                sfx.step();
+                tabLocal.className = 'py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base bg-amber-500 text-amber-950 shadow transition flex items-center justify-center gap-2';
+                tabOnline.className = 'py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base text-amber-200 hover:bg-white/5 transition flex items-center justify-center gap-2';
+                document.getElementById('localSetupSection').classList.remove('hidden');
+                document.getElementById('onlineSetupSection').classList.add('hidden');
+            });
+
+            tabOnline.addEventListener('click', () => {
+                state.playStyle = 'online';
+                sfx.step();
+                tabOnline.className = 'py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base bg-amber-500 text-amber-950 shadow transition flex items-center justify-center gap-2';
+                tabLocal.className = 'py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base text-amber-200 hover:bg-white/5 transition flex items-center justify-center gap-2';
+                document.getElementById('onlineSetupSection').classList.remove('hidden');
+                document.getElementById('localSetupSection').classList.add('hidden');
+            });
+
+            // Mode selection cards
+            document.querySelectorAll('.mode-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    state.mode = card.dataset.mode;
+                    sfx.step();
+
+                    document.querySelectorAll('.mode-card').forEach(c => {
+                        const isSelected = c.dataset.mode === state.mode;
+                        c.classList.toggle('border-amber-400', isSelected);
+                        c.classList.toggle('bg-gradient-to-br', isSelected);
+                        c.classList.toggle('from-amber-500/25', isSelected);
+                        c.classList.toggle('to-amber-900/40', isSelected);
+                        c.classList.toggle('border-amber-800/60', !isSelected);
+                        c.classList.toggle('bg-black/25', !isSelected);
+                        c.querySelector('.mode-badge').classList.toggle('hidden', !isSelected);
+                    });
+
+                    document.getElementById('snlOptionsBox').classList.toggle('hidden', state.mode !== 'snl');
+                    renderSetupRoster();
+                });
+            });
+
+            // Player count buttons
+            document.querySelectorAll('.count-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.playerCount = parseInt(btn.dataset.count, 10);
+                    sfx.step();
+
+                    document.querySelectorAll('.count-btn').forEach(b => {
+                        const active = parseInt(b.dataset.count, 10) === state.playerCount;
+                        b.classList.toggle('bg-amber-500', active);
+                        b.classList.toggle('text-amber-950', active);
+                        b.classList.toggle('text-amber-200', !active);
+                    });
+
+                    renderSetupRoster();
+                });
+            });
+
+            document.getElementById('toggleKnockout').addEventListener('change', (e) => {
+                state.knockoutRule = e.target.checked;
+            });
+
+            document.getElementById('btnStartGame').addEventListener('click', () => {
+                state.playStyle = 'local';
+                startNewMatch();
+            });
+
+            // Online Room Buttons
+            document.getElementById('btnCreateRoom').addEventListener('click', createOnlineRoom);
+            document.getElementById('btnJoinRoom').addEventListener('click', joinOnlineRoom);
+            document.getElementById('btnCopyRoomCode').addEventListener('click', copyRoomInvite);
+            document.getElementById('btnToggleFillBots').addEventListener('click', hostFillEmptySeatsWithBots);
+            document.getElementById('btnHostStartOnlineMatch').addEventListener('click', hostStartOnlineMatch);
+            document.getElementById('btnGuestToggleReady').addEventListener('click', guestToggleReady);
+            document.getElementById('btnLeaveLobby').addEventListener('click', leaveOnlineRoom);
+            document.getElementById('btnGuestLeaveLobby').addEventListener('click', leaveOnlineRoom);
+        }
+
+        async function createOnlineRoom() {
+            if (!db || !currentUser) {
+                showToast('Cloud multiplayer is still connecting. Please wait a second...');
+                return;
+            }
+            sfx.init();
+            sfx.sixRolled();
+
+            const hostName = document.getElementById('onlinePlayerName').value.trim() || 'Host';
+            const roomCode = generateRoomCode();
+            const roomRef = getRoomDocRef(roomCode);
+
+            const initialSeats = [
+                { seatIdx: 0, uid: currentUser.uid, name: hostName, isBot: false, ready: true },
+                null,
+                null,
+                null
+            ];
+
+            const roomPayload = {
+                roomCode,
+                hostUid: currentUser.uid,
+                status: 'WAITING', // 'WAITING' | 'PLAYING' | 'FINISHED'
+                mode: state.mode,
+                knockoutRule: state.knockoutRule,
+                seats: initialSeats,
+                createdAt: Date.now(),
+                gameState: null,
+                lastAction: null,
+                lastReaction: null
+            };
+
+            try {
+                await setDoc(roomRef, roomPayload);
+                state.playStyle = 'online';
+                state.roomCode = roomCode;
+                state.isHost = true;
+                subscribeToRoom(roomCode);
+                showToast(`Room ${roomCode} created!`);
+            } catch (err) {
+                console.error('Create room error:', err);
+                showToast('Could not create room. Try again.');
+            }
+        }
+
+        async function joinOnlineRoom() {
+            if (!db || !currentUser) {
+                showToast('Cloud multiplayer is still connecting...');
+                return;
+            }
+            const rawCode = document.getElementById('joinRoomCodeInput').value.trim().toUpperCase();
+            if (rawCode.length !== 6) {
+                showToast('Please enter a valid 6-character Room Code.');
+                return;
+            }
+
+            sfx.init();
+            const playerName = document.getElementById('onlinePlayerName').value.trim() || 'Guest';
+            const roomRef = getRoomDocRef(rawCode);
+
+            try {
+                const snap = await getDoc(roomRef);
+                if (!snap.exists()) {
+                    showToast(`Room "${rawCode}" not found!`);
+                    return;
+                }
+
+                const data = snap.data();
+                const seats = data.seats || [null, null, null, null];
+
+                // Check if already seated (rejoining)
+                let existingIdx = seats.findIndex(s => s && s.uid === currentUser.uid);
+                if (existingIdx === -1) {
+                    if (data.status !== 'WAITING') {
+                        showToast('Match already in progress!');
+                        return;
+                    }
+                    // Find an empty seat (or replace an AI bot seat if host filled them)
+                    let openIdx = seats.findIndex(s => s === null);
+                    if (openIdx === -1) {
+                        openIdx = seats.findIndex(s => s && s.isBot);
+                    }
+                    if (openIdx === -1) {
+                        showToast('Room is full (4/4 players)!');
+                        return;
+                    }
+                    seats[openIdx] = {
+                        seatIdx: openIdx,
+                        uid: currentUser.uid,
+                        name: playerName,
+                        isBot: false,
+                        ready: true
+                    };
+                    await updateDoc(roomRef, { seats });
+                }
+
+                state.playStyle = 'online';
+                state.roomCode = rawCode;
+                state.isHost = (data.hostUid === currentUser.uid);
+                sfx.sixRolled();
+                subscribeToRoom(rawCode);
+                showToast(`Joined Room ${rawCode}!`);
+            } catch (err) {
+                console.error('Join room error:', err);
+                showToast('Error joining room.');
+            }
+        }
+
+        function copyRoomInvite() {
+            if (!state.roomCode) return;
+            const shareText = `Join my Royal Board Club game! Room Code: ${state.roomCode}`;
+            const tempInput = document.createElement('input');
+            tempInput.value = state.roomCode;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            sfx.step();
+            showToast(`Copied Room Code: ${state.roomCode}`);
+        }
+
+        async function hostFillEmptySeatsWithBots() {
+            if (!state.isHost || !state.roomCode) return;
+            const roomRef = getRoomDocRef(state.roomCode);
+            const snap = await getDoc(roomRef);
+            if (!snap.exists()) return;
+            const seats = snap.data().seats || [null, null, null, null];
+
+            const hasBots = seats.some(s => s && s.isBot);
+            const updatedSeats = seats.map((seat, idx) => {
+                if (hasBots) {
+                    return (seat && seat.isBot) ? null : seat;
+                } else {
+                    if (!seat) {
+                        return {
+                            seatIdx: idx,
+                            uid: `bot_${idx}`,
+                            name: `${PLAYER_THEMES[idx].defaultName} Bot`,
+                            isBot: true,
+                            ready: true
+                        };
+                    }
+                    return seat;
+                }
+            });
+
+            sfx.step();
+            await updateDoc(roomRef, { seats: updatedSeats });
+        }
+
+        async function guestToggleReady() {
+            if (!state.roomCode || !currentUser) return;
+            const roomRef = getRoomDocRef(state.roomCode);
+            const snap = await getDoc(roomRef);
+            if (!snap.exists()) return;
+            const seats = snap.data().seats || [];
+            const mySeat = seats.find(s => s && s.uid === currentUser.uid);
+            if (mySeat) {
+                mySeat.ready = !mySeat.ready;
+                sfx.step();
+                await updateDoc(roomRef, { seats });
+            }
+        }
+
+        async function leaveOnlineRoom() {
+            clearTimeout(state.botTimer);
+            stopConfetti();
+
+            if (state.roomCode && currentUser && db) {
+                try {
+                    const roomRef = getRoomDocRef(state.roomCode);
+                    const snap = await getDoc(roomRef);
+                    if (snap.exists()) {
+                        const data = snap.data();
+                        if (data.status === 'WAITING') {
+                            const seats = (data.seats || []).map(s => (s && s.uid === currentUser.uid) ? null : s);
+                            await updateDoc(roomRef, { seats });
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Leave cleanup skipped:', e);
+                }
+            }
+
+            if (roomUnsubscribe) {
+                roomUnsubscribe();
+                roomUnsubscribe = null;
+            }
+
+            state.roomCode = null;
+            state.isHost = false;
+            state.lastSyncedRollId = null;
+            state.lastSyncedMoveId = null;
+
+            document.getElementById('onlineRoomPill').classList.add('hidden');
+            document.getElementById('waitingLobbyScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.add('hidden');
+            document.getElementById('victoryModal').classList.add('hidden');
+            document.getElementById('btnSetupReturn').classList.add('hidden');
+            document.getElementById('setupScreen').classList.remove('hidden');
+        }
+
+        function subscribeToRoom(roomCode) {
+            if (roomUnsubscribe) roomUnsubscribe();
+            const roomRef = getRoomDocRef(roomCode);
+
+            roomUnsubscribe = onSnapshot(roomRef, (snap) => {
+                if (!snap.exists()) {
+                    showToast('Room was closed.');
+                    leaveOnlineRoom();
+                    return;
+                }
+                const roomData = snap.data();
+                state.isHost = (roomData.hostUid === currentUser?.uid);
+                state.mode = roomData.mode;
+                state.knockoutRule = roomData.knockoutRule;
+
+                // Update header badge
+                document.getElementById('onlineRoomPill').classList.remove('hidden');
+                document.getElementById('headerRoomCode').textContent = roomData.roomCode;
+
+                // Handle Floating Reactions
+                if (roomData.lastReaction && roomData.lastReaction.id !== state.lastSyncedReactionId) {
+                    state.lastSyncedReactionId = roomData.lastReaction.id;
+                    spawnReactionBubble(roomData.lastReaction.emoji, roomData.lastReaction.sender, roomData.lastReaction.colorHex);
+                }
+
+                if (roomData.status === 'WAITING') {
+                    renderWaitingLobby(roomData);
+                } else if (roomData.status === 'PLAYING' || roomData.status === 'FINISHED') {
+                    syncOnlineGameState(roomData);
+                }
+            }, (error) => {
+                console.error('Room snapshot error:', error);
+                showToast('Lost connection to room.');
+            });
+        }
+
+        function renderWaitingLobby(roomData) {
+            document.getElementById('setupScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.add('hidden');
+            document.getElementById('victoryModal').classList.add('hidden');
+            document.getElementById('waitingLobbyScreen').classList.remove('hidden');
+            document.getElementById('btnSetupReturn').classList.add('hidden');
+
+            document.getElementById('lobbyRoomCodeDisplay').textContent = roomData.roomCode;
+            document.getElementById('lobbyGameModeTitle').textContent = roomData.mode === 'ludo'
+                ? '🏰 Classic Ludo Room'
+                : `🐍🪜 Snakes & Ladders ${roomData.knockoutRule ? '(Knockout)' : ''}`;
+
+            const seats = roomData.seats || [null, null, null, null];
+            const seatedCount = seats.filter(Boolean).length;
+            document.getElementById('lobbySeatCountText').textContent = `${seatedCount} / 4 Seated`;
+
+            const grid = document.getElementById('lobbySeatsGrid');
+            grid.innerHTML = '';
+
+            seats.forEach((seat, idx) => {
+                const theme = PLAYER_THEMES[idx];
+                const card = document.createElement('div');
+                if (seat) {
+                    const isMe = seat.uid === currentUser?.uid;
+                    const isRoomHost = seat.uid === roomData.hostUid;
+                    card.className = `p-3.5 rounded-2xl bg-black/45 border-2 ${theme.borderClass} flex items-center justify-between gap-2`;
+                    card.innerHTML = `
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-xl ${theme.badgeClass} flex items-center justify-center font-display font-bold text-base shrink-0 shadow">
+                                ${seat.isBot ? '🤖' : '♛'}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-bold text-white text-sm truncate">${seat.name}</span>
+                                    ${isMe ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-amber-950 text-[10px] font-extrabold">YOU</span>' : ''}
+                                    ${isRoomHost ? '<span class="px-1.5 py-0.5 rounded bg-purple-500/40 border border-purple-300/40 text-purple-100 text-[10px] font-bold">HOST</span>' : ''}
+                                </div>
+                                <div class="text-[11px] ${theme.textClass} font-semibold">${theme.colorName}</div>
+                            </div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${
+                            seat.ready ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/40' : 'bg-amber-500/20 text-amber-200'
+                        }">
+                            ${seat.isBot ? 'AI READY' : seat.ready ? 'READY' : 'WAITING'}
+                        </span>
+                    `;
+                } else {
+                    card.className = 'p-3.5 rounded-2xl bg-black/20 border-2 border-dashed border-white/15 flex items-center justify-between gap-2 opacity-70';
+                    card.innerHTML = `
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white/40 font-bold">
+                                +
+                            </div>
+                            <div>
+                                <div class="font-bold text-white/60 text-sm">Open Seat (${theme.defaultName})</div>
+                                <div class="text-[11px] text-white/40">Share code ${roomData.roomCode} to invite</div>
+                            </div>
+                        </div>
+                    `;
+                }
+                grid.appendChild(card);
+            });
+
+            document.getElementById('lobbyHostControls').classList.toggle('hidden', !state.isHost);
+            document.getElementById('lobbyGuestControls').classList.toggle('hidden', state.isHost);
+
+            if (state.isHost) {
+                const startBtn = document.getElementById('btnHostStartOnlineMatch');
+                startBtn.disabled = seatedCount < 2;
+                const hasBots = seats.some(s => s && s.isBot);
+                document.getElementById('btnToggleFillBots').textContent = hasBots
+                    ? '🧹 Remove AI Bots'
+                    : '🤖 Fill Empty Seats with AI';
+            }
+        }
+
+        async function hostStartOnlineMatch() {
+            if (!state.isHost || !state.roomCode) return;
+            const roomRef = getRoomDocRef(state.roomCode);
+            const snap = await getDoc(roomRef);
+            if (!snap.exists()) return;
+
+            const roomData = snap.data();
+            const activeSeats = (roomData.seats || []).filter(Boolean);
+            if (activeSeats.length < 2) {
+                showToast('Need at least 2 players to start!');
+                return;
+            }
+
+            // If 2 players in Ludo and seats are 0 & 1, remap seat 1 to 2 (opposite corner) for fairness
+            if (roomData.mode === 'ludo' && activeSeats.length === 2 && activeSeats[0].seatIdx === 0 && activeSeats[1].seatIdx === 1) {
+                activeSeats[1].seatIdx = 2;
+            }
+
+            const players = activeSeats.map(seat => {
+                const theme = PLAYER_THEMES[seat.seatIdx];
+                return {
+                    seatIdx: seat.seatIdx,
+                    uid: seat.uid,
+                    name: seat.name,
+                    isBot: seat.isBot,
+                    tokens: roomData.mode === 'ludo'
+                        ? [0, 1, 2, 3].map(id => ({ id, step: -1 }))
+                        : [{ id: 0, pos: 1 }],
+                    stats: { rolls: 0, captures: 0, ladders: 0, snakes: 0 }
+                };
+            });
+
+            const initialGameState = {
+                players,
+                currentPlayerIdx: 0,
+                diceValue: 6,
+                consecutiveSixes: 0,
+                phase: 'IDLE',
+                validTokenIds: [],
+                roundCount: 1,
+                winnerSeatIdx: null,
+                logHistory: [{ text: `Online match started! ${players.length} players ready.`, color: 'text-amber-300 font-semibold' }]
+            };
+
+            sfx.sixRolled();
+            await updateDoc(roomRef, {
+                status: 'PLAYING',
+                gameState: initialGameState,
+                lastAction: { id: Date.now(), type: 'START' }
+            });
+        }
+
+        function syncOnlineGameState(roomData) {
+            const gs = roomData.gameState;
+            if (!gs) return;
+
+            const wasHidden = document.getElementById('gameScreen').classList.contains('hidden');
+            document.getElementById('setupScreen').classList.add('hidden');
+            document.getElementById('waitingLobbyScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('hidden');
+            document.getElementById('btnSetupReturn').classList.remove('hidden');
+
+            // Rehydrate theme references onto players
+            state.players = gs.players.map(p => ({
+                ...p,
+                theme: PLAYER_THEMES[p.seatIdx]
+            }));
+            state.currentPlayerIdx = gs.currentPlayerIdx;
+            state.diceValue = gs.diceValue;
+            state.consecutiveSixes = gs.consecutiveSixes;
+            state.phase = gs.phase;
+            state.validTokenIds = gs.validTokenIds || [];
+            state.roundCount = gs.roundCount;
+            state.logHistory = gs.logHistory || [];
+
+            if (wasHidden) {
+                document.getElementById('headerSubtitle').textContent = state.mode === 'ludo'
+                    ? 'Online Ludo • Live Room'
+                    : `Online Snakes & Ladders ${state.knockoutRule ? '• Knockout' : ''}`;
+                if (state.mode === 'ludo') buildLudoBoard();
+                else buildSnlBoard();
+            }
+
+            // Trigger 3D dice tumble animation on all clients when a roll action arrives
+            const action = roomData.lastAction;
+            if (action && action.type === 'ROLL' && action.id !== state.lastSyncedRollId) {
+                state.lastSyncedRollId = action.id;
+                sfx.diceRoll();
+                const cube = document.getElementById('diceCube');
+                cube.classList.add('rolling');
+                setTimeout(() => {
+                    cube.classList.remove('rolling');
+                    setDiceOrientation(action.roll);
+                    if (action.roll === 6) sfx.sixRolled();
+                }, 480);
+            } else {
+                setDiceOrientation(state.diceValue);
+            }
+
+            if (action && action.type === 'MOVE' && action.id !== state.lastSyncedMoveId) {
+                state.lastSyncedMoveId = action.id;
+                if (action.sfx === 'ladder') sfx.ladderClimb();
+                else if (action.sfx === 'snake') sfx.snakeSlide();
+                else if (action.sfx === 'capture') sfx.capture();
+                else if (action.sfx === 'goal') sfx.homeGoal();
+                else sfx.step();
+            }
+
+            // Render synced log
+            const logEl = document.getElementById('gameLog');
+            logEl.innerHTML = '';
+            state.logHistory.forEach(item => {
+                const entry = document.createElement('div');
+                entry.className = `${item.color || 'text-amber-100/85'} leading-snug`;
+                entry.textContent = `• ${item.text}`;
+                logEl.appendChild(entry);
+            });
+
+            renderTokens();
+            renderScoreboard();
+            updateTurnUI();
+
+            if (roomData.status === 'FINISHED' && gs.winnerSeatIdx !== null) {
+                const winner = state.players.find(p => p.seatIdx === gs.winnerSeatIdx) || state.players[0];
+                if (document.getElementById('victoryModal').classList.contains('hidden')) {
+                    declareVictory(winner, true);
+                }
+            }
+        }
+
+        async function pushOnlineGameState(extraUpdates = {}) {
+            if (state.playStyle !== 'online' || !state.roomCode) return;
+            const roomRef = getRoomDocRef(state.roomCode);
+            const cleanPlayers = state.players.map(({ theme, ...rest }) => rest);
+
+            const payload = {
+                gameState: {
+                    players: cleanPlayers,
+                    currentPlayerIdx: state.currentPlayerIdx,
+                    diceValue: state.diceValue,
+                    consecutiveSixes: state.consecutiveSixes,
+                    phase: state.phase,
+                    validTokenIds: state.validTokenIds,
+                    roundCount: state.roundCount,
+                    winnerSeatIdx: extraUpdates.winnerSeatIdx ?? null,
+                    logHistory: state.logHistory.slice(0, 35)
+                },
+                ...extraUpdates.rootFields
+            };
+
+            try {
+                await updateDoc(roomRef, payload);
+            } catch (err) {
+                console.error('Sync push error:', err);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * MATCH INITIALIZATION & BOARD RENDERING
+         * ============================================================================
+         */
+        function startNewMatch() {
+            if (state.playStyle === 'online') {
+                if (state.isHost) {
+                    document.getElementById('victoryModal').classList.add('hidden');
+                    stopConfetti();
+                    hostStartOnlineMatch();
+                } else {
+                    showToast('Only the room host can start a rematch!');
+                }
+                return;
+            }
+
+            clearTimeout(state.botTimer);
+            stopConfetti();
+            sfx.init();
+            sfx.sixRolled();
+
+            const activeSeatIndices = (state.mode === 'ludo' && state.playerCount === 2)
+                ? [0, 2]
+                : Array.from({ length: state.playerCount }, (_, i) => i);
+
+            state.players = activeSeatIndices.map((seatIdx) => {
+                const theme = PLAYER_THEMES[seatIdx];
+                const cfg = state.setupRoster[seatIdx];
+                return {
+                    seatIdx,
+                    uid: `local_${seatIdx}`,
+                    name: cfg.name || theme.defaultName,
+                    isBot: cfg.isBot,
+                    theme,
+                    tokens: state.mode === 'ludo'
+                        ? [0, 1, 2, 3].map(id => ({ id, step: -1 }))
+                        : [{ id: 0, pos: 1 }],
+                    stats: {
+                        rolls: 0,
+                        captures: 0,
+                        ladders: 0,
+                        snakes: 0
+                    }
+                };
+            });
+
+            state.currentPlayerIdx = 0;
+            state.consecutiveSixes = 0;
+            state.phase = 'IDLE';
+            state.validTokenIds = [];
+            state.roundCount = 1;
+            state.logHistory = [];
+
+            document.getElementById('setupScreen').classList.add('hidden');
+            document.getElementById('waitingLobbyScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('hidden');
+            document.getElementById('btnSetupReturn').classList.remove('hidden');
+            document.getElementById('victoryModal').classList.add('hidden');
+
+            document.getElementById('headerSubtitle').textContent = state.mode === 'ludo'
+                ? 'Classic Ludo • First 4 Pawns Home Wins'
+                : `Snakes & Ladders Deluxe ${state.knockoutRule ? '• Knockout Mode' : ''}`;
+
+            document.getElementById('gameLog').innerHTML = '';
+            addLog(`Match started! ${state.players.length} contenders enter the arena.`, 'text-amber-300 font-semibold');
+
+            if (state.mode === 'ludo') {
+                buildLudoBoard();
+            } else {
+                buildSnlBoard();
+            }
+
+            renderTokens();
+            renderScoreboard();
+            updateTurnUI();
+        }
+
+        /**
+         * Build 15x15 Classic Ludo Board
+         */
+        function buildLudoBoard() {
+            const grid = document.getElementById('boardGrid');
+            const svg = document.getElementById('boardSvgOverlay');
+            grid.style.gridTemplateColumns = 'repeat(15, 1fr)';
+            grid.style.gridTemplateRows = 'repeat(15, 1fr)';
+            grid.innerHTML = '';
+            svg.innerHTML = '';
+
+            // Helper map for main track cells
+            const trackLookup = new Map();
+            LUDO_MAIN_TRACK.forEach(([r, c], idx) => {
+                trackLookup.set(`${r},${c}`, idx);
+            });
+
+            // Helper map for home paths
+            const homeLookup = new Map();
+            LUDO_HOME_PATHS.forEach((path, pIdx) => {
+                path.slice(0, 5).forEach(([r, c]) => {
+                    homeLookup.set(`${r},${c}`, pIdx);
+                });
+            });
+
+            for (let r = 0; r < 15; r++) {
+                for (let c = 0; c < 15; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'ludo-cell relative flex items-center justify-center';
+
+                    // Check if part of 6x6 Home Yards
+                    const inTopLeft = r < 6 && c < 6;
+                    const inTopRight = r < 6 && c > 8;
+                    const inBottomRight = r > 8 && c > 8;
+                    const inBottomLeft = r > 8 && c < 6;
+                    const inCenter = r >= 6 && r <= 8 && c >= 6 && c <= 8;
+
+                    if (inTopLeft || inTopRight || inBottomRight || inBottomLeft || inCenter) {
+                        cell.style.border = 'none';
+                        if (inTopLeft) cell.style.backgroundColor = PLAYER_THEMES[0].hex;
+                        if (inTopRight) cell.style.backgroundColor = PLAYER_THEMES[1].hex;
+                        if (inBottomRight) cell.style.backgroundColor = PLAYER_THEMES[2].hex;
+                        if (inBottomLeft) cell.style.backgroundColor = PLAYER_THEMES[3].hex;
+                        grid.appendChild(cell);
+                        continue;
+                    }
+
+                    const key = `${r},${c}`;
+                    if (homeLookup.has(key)) {
+                        const pIdx = homeLookup.get(key);
+                        cell.style.backgroundColor = PLAYER_THEMES[pIdx].hex;
+                    } else if (trackLookup.has(key)) {
+                        const tIdx = trackLookup.get(key);
+                        // Colored starting squares
+                        if (tIdx === 0) cell.style.backgroundColor = PLAYER_THEMES[0].hex;
+                        else if (tIdx === 13) cell.style.backgroundColor = PLAYER_THEMES[1].hex;
+                        else if (tIdx === 26) cell.style.backgroundColor = PLAYER_THEMES[2].hex;
+                        else if (tIdx === 39) cell.style.backgroundColor = PLAYER_THEMES[3].hex;
+                        else cell.style.backgroundColor = '#fffdf9';
+
+                        // Star icons on safe zones
+                        if (LUDO_SAFE_INDICES.has(tIdx)) {
+                            const isColoredStart = [0, 13, 26, 39].includes(tIdx);
+                            cell.innerHTML = `<span class="text-[11px] sm:text-sm ${isColoredStart ? 'text-white' : 'text-amber-500'}">★</span>`;
+                        }
+                    }
+
+                    grid.appendChild(cell);
+                }
+            }
+
+            // Draw SVG overlays: Inner white yard boxes + 4 yard circles + Center 4-color Crown Triangles
+            const unit = 1000 / 15;
+            let svgContent = '';
+
+            const yardOrigins = [
+                { r: 0, c: 0, theme: PLAYER_THEMES[0] },
+                { r: 0, c: 9, theme: PLAYER_THEMES[1] },
+                { r: 9, c: 9, theme: PLAYER_THEMES[2] },
+                { r: 9, c: 0, theme: PLAYER_THEMES[3] }
+            ];
+
+            yardOrigins.forEach((y, idx) => {
+                const x = (y.c + 1) * unit;
+                const yy = (y.r + 1) * unit;
+                const w = 4 * unit;
+                svgContent += `<rect x="${x}" y="${yy}" width="${w}" height="${w}" rx="28" fill="#fffdf9" stroke="${y.theme.darkHex}" stroke-width="5"/>`;
+
+                LUDO_YARD_SLOTS[idx].forEach(([sr, sc]) => {
+                    const cx = (sc + 0.5) * unit;
+                    const cy = (sr + 0.5) * unit;
+                    svgContent += `<circle cx="${cx}" cy="${cy}" r="${unit * 0.44}" fill="${y.theme.lightBg}" stroke="${y.theme.hex}" stroke-width="4"/>`;
+                });
+            });
+
+            // Center 3x3 Goal Triangles (6..9, 6..9)
+            const c0 = 6 * unit;
+            const c1 = 9 * unit;
+            const mid = 7.5 * unit;
+            svgContent += `
+                <polygon points="${c0},${c0} ${mid},${mid} ${c0},${c1}" fill="${PLAYER_THEMES[0].hex}" stroke="#fff" stroke-width="2"/>
+                <polygon points="${c0},${c0} ${c1},${c0} ${mid},${mid}" fill="${PLAYER_THEMES[1].hex}" stroke="#fff" stroke-width="2"/>
+                <polygon points="${c1},${c0} ${c1},${c1} ${mid},${mid}" fill="${PLAYER_THEMES[2].hex}" stroke="#fff" stroke-width="2"/>
+                <polygon points="${c0},${c1} ${c1},${c1} ${mid},${mid}" fill="${PLAYER_THEMES[3].hex}" stroke="#fff" stroke-width="2"/>
+                <circle cx="${mid}" cy="${mid}" r="${unit * 0.42}" fill="#fffbeb" stroke="#d97706" stroke-width="4"/>
+                <text x="${mid}" y="${mid + 9}" text-anchor="middle" font-size="26" fill="#b45309">♛</text>
+            `;
+
+            svg.innerHTML = svgContent;
+        }
+
+        /**
+         * Convert Snakes & Ladders square (1..100) to [row, col] (0..9, where row 0 is top)
+         */
+        function snlSquareToRowCol(sq) {
+            const zeroIdx = sq - 1;
+            const rowFromBottom = Math.floor(zeroIdx / 10);
+            const colInRow = zeroIdx % 10;
+            const col = (rowFromBottom % 2 === 0) ? colInRow : (9 - colInRow);
+            const row = 9 - rowFromBottom;
+            return [row, col];
+        }
+
+        /**
+         * Build 10x10 Snakes & Ladders Deluxe Board with Custom Vector Ladders & Snakes
+         */
+        function buildSnlBoard() {
+            const grid = document.getElementById('boardGrid');
+            const svg = document.getElementById('boardSvgOverlay');
+            grid.style.gridTemplateColumns = 'repeat(10, 1fr)';
+            grid.style.gridTemplateRows = 'repeat(10, 1fr)';
+            grid.innerHTML = '';
+
+            const palette = ['#fef9c3', '#dcfce7', '#ffedd5', '#e0f2fe', '#fce7f3'];
+
+            for (let r = 0; r < 10; r++) {
+                const rowFromBottom = 9 - r;
+                for (let c = 0; c < 10; c++) {
+                    const colInRow = (rowFromBottom % 2 === 0) ? c : (9 - c);
+                    const sq = rowFromBottom * 10 + colInRow + 1;
+
+                    const cell = document.createElement('div');
+                    cell.className = 'snl-cell relative p-1 flex flex-col justify-between';
+                    cell.style.backgroundColor = palette[(r * 3 + c) % palette.length];
+
+                    if (sq === 100) {
+                        cell.style.background = 'linear-gradient(135deg, #fde047, #f59e0b)';
+                    } else if (sq === 1) {
+                        cell.style.background = 'linear-gradient(135deg, #bbf7d0, #4ade80)';
+                    }
+
+                    const isLadderStart = SNL_LADDERS[sq] !== undefined;
+                    const isSnakeHead = SNL_SNAKES[sq] !== undefined;
+
+                    cell.innerHTML = `
+                        <span class="text-[10px] sm:text-xs font-extrabold ${sq === 100 ? 'text-amber-950' : 'text-stone-700/80'} leading-none">
+                            ${sq === 100 ? '🏆100' : sq === 1 ? '🚩1' : sq}
+                        </span>
+                        ${isLadderStart ? `<span class="self-end text-[9px] font-bold text-amber-800 bg-amber-300/70 px-1 rounded">↑${SNL_LADDERS[sq]}</span>` : ''}
+                        ${isSnakeHead ? `<span class="self-end text-[9px] font-bold text-rose-900 bg-rose-300/70 px-1 rounded">↓${SNL_SNAKES[sq]}</span>` : ''}
+                    `;
+                    grid.appendChild(cell);
+                }
+            }
+
+            // Render Crisp Wooden/Golden Ladders & Slithering Snakes in SVG
+            let svgContent = '';
+
+            // 1. Draw Ladders
+            Object.entries(SNL_LADDERS).forEach(([startStr, endNum]) => {
+                const [r1, c1] = snlSquareToRowCol(parseInt(startStr, 10));
+                const [r2, c2] = snlSquareToRowCol(endNum);
+                const x1 = (c1 + 0.5) * 100;
+                const y1 = (r1 + 0.5) * 100;
+                const x2 = (c2 + 0.5) * 100;
+                const y2 = (r2 + 0.5) * 100;
+
+                const dx = x2 - x1;
+                const dy = y2 - y1;
+                const len = Math.hypot(dx, dy);
+                const nx = (-dy / len) * 13;
+                const ny = (dx / len) * 13;
+
+                // Rails
+                svgContent += `
+                    <line x1="${x1 + nx}" y1="${y1 + ny}" x2="${x2 + nx}" y2="${y2 + ny}" stroke="#92400e" stroke-width="7" stroke-linecap="round"/>
+                    <line x1="${x1 + nx}" y1="${y1 + ny}" x2="${x2 + nx}" y2="${y2 + ny}" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
+                    <line x1="${x1 - nx}" y1="${y1 - ny}" x2="${x2 - nx}" y2="${y2 - ny}" stroke="#92400e" stroke-width="7" stroke-linecap="round"/>
+                    <line x1="${x1 - nx}" y1="${y1 - ny}" x2="${x2 - nx}" y2="${y2 - ny}" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
+                `;
+
+                // Rungs
+                const steps = Math.max(3, Math.floor(len / 34));
+                for (let i = 1; i < steps; i++) {
+                    const t = i / steps;
+                    const rx = x1 + dx * t;
+                    const ry = y1 + dy * t;
+                    svgContent += `
+                        <line x1="${rx + nx}" y1="${ry + ny}" x2="${rx - nx}" y2="${ry - ny}" stroke="#78350f" stroke-width="5.5" stroke-linecap="round"/>
+                        <line x1="${rx + nx}" y1="${ry + ny}" x2="${rx - nx}" y2="${ry - ny}" stroke="#fde68a" stroke-width="2.5" stroke-linecap="round"/>
+                    `;
+                }
+            });
+
+            // 2. Draw Curved Snakes
+            const snakeColors = ['#e11d48', '#7c3aed', '#059669', '#ea580c'];
+            Object.entries(SNL_SNAKES).forEach(([headStr, tailNum], idx) => {
+                const [r1, c1] = snlSquareToRowCol(parseInt(headStr, 10));
+                const [r2, c2] = snlSquareToRowCol(tailNum);
+                const x1 = (c1 + 0.5) * 100;
+                const y1 = (r1 + 0.5) * 100;
+                const x2 = (c2 + 0.5) * 100;
+                const y2 = (r2 + 0.5) * 100;
+
+                const mx = (x1 + x2) / 2;
+                const my = (y1 + y2) / 2;
+                const perpX = -(y2 - y1) * 0.28;
+                const perpY = (x2 - x1) * 0.28;
+
+                const ctrl1X = (x1 + mx) / 2 + perpX;
+                const ctrl1Y = (y1 + my) / 2 + perpY;
+                const ctrl2X = (mx + x2) / 2 - perpX;
+                const ctrl2Y = (my + y2) / 2 - perpY;
+
+                const sColor = snakeColors[idx % snakeColors.length];
+                const pathD = `M ${x1} ${y1} Q ${ctrl1X} ${ctrl1Y}, ${mx} ${my} T ${x2} ${y2}`;
+
+                svgContent += `
+                    <path d="${pathD}" fill="none" stroke="#1e293b" stroke-width="14" stroke-linecap="round" opacity="0.25"/>
+                    <path d="${pathD}" fill="none" stroke="${sColor}" stroke-width="11" stroke-linecap="round"/>
+                    <path d="${pathD}" fill="none" stroke="#fef08a" stroke-width="3" stroke-dasharray="8 12" stroke-linecap="round" opacity="0.85"/>
+                    <!-- Snake Head -->
+                    <circle cx="${x1}" cy="${y1}" r="13" fill="${sColor}" stroke="#fff" stroke-width="2.5"/>
+                    <circle cx="${x1 - 4}" cy="${y1 - 3}" r="2.3" fill="#fff"/>
+                    <circle cx="${x1 + 4}" cy="${y1 - 3}" r="2.3" fill="#fff"/>
+                    <circle cx="${x1 - 4}" cy="${y1 - 3}" r="1.1" fill="#000"/>
+                    <circle cx="${x1 + 4}" cy="${y1 - 3}" r="1.1" fill="#000"/>
+                `;
+            });
+
+            svg.innerHTML = svgContent;
+        }
+
+        /**
+         * ============================================================================
+         * TOKEN POSITIONING & RENDERING
+         * ============================================================================
+         */
+        function getLudoTokenCoords(player, token) {
+            const seat = player.seatIdx;
+            if (token.step === -1) {
+                const [r, c] = LUDO_YARD_SLOTS[seat][token.id];
+                return { topPct: ((r + 0.5) / 15) * 100, leftPct: ((c + 0.5) / 15) * 100 };
+            }
+            if (token.step <= 50) {
+                const globalIdx = (LUDO_START_INDEX[seat] + token.step) % 52;
+                const [r, c] = LUDO_MAIN_TRACK[globalIdx];
+                return { topPct: ((r + 0.5) / 15) * 100, leftPct: ((c + 0.5) / 15) * 100 };
+            }
+            // Home stretch: step 51..56 -> index 0..5
+            const homeIdx = Math.min(5, token.step - 51);
+            const [r, c] = LUDO_HOME_PATHS[seat][homeIdx];
+            return { topPct: ((r + 0.5) / 15) * 100, leftPct: ((c + 0.5) / 15) * 100 };
+        }
+
+        function getSnlTokenCoords(token) {
+            const [r, c] = snlSquareToRowCol(token.pos);
+            return { topPct: ((r + 0.5) / 10) * 100, leftPct: ((c + 0.5) / 10) * 100 };
+        }
+
+        function renderTokens() {
+            const layer = document.getElementById('tokensLayer');
+            layer.innerHTML = '';
+
+            // Group tokens sharing exact same board location to fan them slightly
+            const coordMap = new Map();
+            const items = [];
+
+            state.players.forEach((player, pIdx) => {
+                player.tokens.forEach((token) => {
+                    const pos = state.mode === 'ludo'
+                        ? getLudoTokenCoords(player, token)
+                        : getSnlTokenCoords(token);
+                    const key = `${pos.topPct.toFixed(1)}_${pos.leftPct.toFixed(1)}`;
+                    if (!coordMap.has(key)) coordMap.set(key, []);
+                    const item = { player, pIdx, token, pos, key };
+                    coordMap.get(key).push(item);
+                    items.push(item);
+                });
+            });
+
+            const activePlayer = state.players[state.currentPlayerIdx];
+            const canControlActivePlayer = isMyTurnLocally(activePlayer);
+
+            items.forEach((item) => {
+                const group = coordMap.get(item.key);
+                const idxInGroup = group.indexOf(item);
+                let offsetX = 0;
+                let offsetY = 0;
+                let scale = 1;
+
+                if (group.length > 1) {
+                    const angle = (idxInGroup / group.length) * Math.PI * 2;
+                    const radius = state.mode === 'ludo' ? 1.1 : 1.6;
+                    offsetX = Math.cos(angle) * radius;
+                    offsetY = Math.sin(angle) * radius;
+                    scale = 0.84;
+                }
+
+                const isSelectable = (
+                    state.phase === 'SELECT_TOKEN' &&
+                    item.pIdx === state.currentPlayerIdx &&
+                    canControlActivePlayer &&
+                    state.validTokenIds.includes(item.token.id)
+                );
+
+                const el = document.createElement('div');
+                const sizeClass = state.mode === 'ludo'
+                    ? 'w-5 h-5 sm:w-7 sm:h-7'
+                    : 'w-6 h-6 sm:w-8 sm:h-8';
+
+                el.className = `game-token absolute ${sizeClass} rounded-full flex items-center justify-center ${
+                    isSelectable ? 'token-selectable pointer-events-auto' : 'pointer-events-none'
+                }`;
+                el.style.top = `calc(${item.pos.topPct}% + ${offsetY}%)`;
+                el.style.left = `calc(${item.pos.leftPct}% + ${offsetX}%)`;
+                el.style.transform = `translate(-50%, -55%) scale(${scale})`;
+                el.style.zIndex = isSelectable ? 40 : (15 + item.pIdx);
+
+                // Glossy 3D Pawn SVG
+                el.innerHTML = `
+                    ${isSelectable ? `<span class="token-ring absolute inset-0 rounded-full border-2 border-amber-400"></span>` : ''}
+                    <svg viewBox="0 0 40 40" class="w-full h-full overflow-visible">
+                        <circle cx="20" cy="22" r="15" fill="${item.player.theme.darkHex}" />
+                        <circle cx="20" cy="19" r="14" fill="${item.player.theme.hex}" stroke="#ffffff" stroke-width="2.5"/>
+                        <circle cx="15" cy="14" r="4" fill="rgba(255,255,255,0.55)"/>
+                    </svg>
+                `;
+
+                if (isSelectable) {
+                    el.addEventListener('click', () => handleTokenSelection(item.token.id));
+                }
+
+                layer.appendChild(el);
+            });
+        }
+
+        function isMyTurnLocally(player) {
+            if (!player || player.isBot) return false;
+            if (state.playStyle === 'local') return true;
+            return player.uid === currentUser?.uid;
+        }
+
+        /**
+         * ============================================================================
+         * DICE ROLLING & TURN ENGINE
+         * ============================================================================
+         */
+        function setDiceOrientation(val) {
+            const cube = document.getElementById('diceCube');
+            const rotations = {
+                1: 'rotateX(0deg) rotateY(0deg)',
+                2: 'rotateX(0deg) rotateY(-90deg)',
+                3: 'rotateX(0deg) rotateY(180deg)',
+                4: 'rotateX(0deg) rotateY(90deg)',
+                5: 'rotateX(-90deg) rotateY(0deg)',
+                6: 'rotateX(90deg) rotateY(0deg)'
+            };
+            cube.style.transform = rotations[val] || rotations[1];
+        }
+
+        function triggerDiceRoll() {
+            if (state.phase !== 'IDLE') return;
+            const player = state.players[state.currentPlayerIdx];
+
+            // Permission check: in online mode, only active player (or host for AI bots) can roll
+            if (state.playStyle === 'online') {
+                if (player.isBot && !state.isHost) return;
+                if (!player.isBot && player.uid !== currentUser?.uid) return;
+            }
+
+            state.phase = 'ROLLING';
+            updateTurnUI();
+            sfx.diceRoll();
+
+            const cube = document.getElementById('diceCube');
+            cube.classList.add('rolling');
+
+            setTimeout(async () => {
+                cube.classList.remove('rolling');
+                const roll = Math.floor(Math.random() * 6) + 1;
+                state.diceValue = roll;
+                player.stats.rolls++;
+                setDiceOrientation(roll);
+
+                if (roll === 6) {
+                    sfx.sixRolled();
+                    state.consecutiveSixes++;
+                } else {
+                    state.consecutiveSixes = 0;
+                }
+
+                addLog(`${player.name} rolled a ${roll}${roll === 6 ? ' 🔥' : ''}.`, player.theme.textClass);
+
+                if (state.playStyle === 'online') {
+                    await pushOnlineGameState({
+                        rootFields: {
+                            lastAction: { id: Date.now(), type: 'ROLL', roll, seatIdx: player.seatIdx }
+                        }
+                    });
+                }
+
+                // Three consecutive 6s penalty
+                if (state.consecutiveSixes >= 3) {
+                    addLog(`Triple 6s! ${player.name}'s turn is forfeited.`, 'text-rose-300');
+                    state.consecutiveSixes = 0;
+                    setTimeout(() => advanceToNextPlayer(false), 750);
+                    return;
+                }
+
+                evaluatePostRoll(roll);
+            }, 520);
+        }
+
+        function evaluatePostRoll(roll) {
+            const player = state.players[state.currentPlayerIdx];
+
+            if (state.mode === 'ludo') {
+                const validTokens = player.tokens.filter(t => {
+                    if (t.step === 56) return false; // Already crowned
+                    if (t.step === -1) return roll === 6; // Needs 6 to deploy
+                    return (t.step + roll) <= 56; // Exact roll to crown
+                });
+
+                if (validTokens.length === 0) {
+                    addLog(`No valid moves for ${player.name}.`, 'text-amber-200/60');
+                    setTimeout(() => advanceToNextPlayer(roll === 6), 750);
+                    return;
+                }
+
+                state.validTokenIds = validTokens.map(t => t.id);
+
+                // Auto-move if AI Bot OR if human only has 1 logical choice
+                const distinctStates = new Set(validTokens.map(t => t.step));
+                if (player.isBot) {
+                    const chosenId = chooseBestLudoBotToken(player, validTokens, roll);
+                    setTimeout(() => handleTokenSelection(chosenId), 480);
+                } else if (distinctStates.size === 1) {
+                    setTimeout(() => handleTokenSelection(validTokens[0].id), 350);
+                } else {
+                    state.phase = 'SELECT_TOKEN';
+                    updateTurnUI();
+                    renderTokens();
+                    if (state.playStyle === 'online') {
+                        pushOnlineGameState();
+                    }
+                }
+            } else {
+                // Snakes & Ladders Deluxe (1 token per player)
+                handleSnlMove(roll);
+            }
+        }
+
+        /**
+         * Smart AI Heuristic for Classic Ludo
+         */
+        function chooseBestLudoBotToken(player, validTokens, roll) {
+            let bestScore = -999;
+            let bestId = validTokens[0].id;
+
+            validTokens.forEach(token => {
+                let score = 0;
+                if (token.step === -1 && roll === 6) {
+                    score += 85; // High priority to deploy pawns
+                } else {
+                    const targetStep = token.step + roll;
+                    if (targetStep === 56) score += 120; // Crown goal!
+                    else if (targetStep > 50 && token.step <= 50) score += 75; // Enter safe home stretch
+
+                    if (targetStep <= 50) {
+                        const globalIdx = (LUDO_START_INDEX[player.seatIdx] + targetStep) % 52;
+                        // Check if this captures an opponent
+                        const canCapture = state.players.some((opp, oIdx) => {
+                            if (oIdx === state.currentPlayerIdx || LUDO_SAFE_INDICES.has(globalIdx)) return false;
+                            return opp.tokens.some(ot => ot.step >= 0 && ot.step <= 50 && ((LUDO_START_INDEX[opp.seatIdx] + ot.step) % 52) === globalIdx);
+                        });
+                        if (canCapture) score += 110;
+                        if (LUDO_SAFE_INDICES.has(globalIdx)) score += 45;
+                    }
+                    score += token.step * 0.6; // Prefer advancing lead pawn
+                }
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestId = token.id;
+                }
+            });
+
+            return bestId;
+        }
+
+        /**
+         * Execute Step-by-Step Ludo Pawn Movement
+         */
+        async function handleTokenSelection(tokenId) {
+            if (state.phase !== 'SELECT_TOKEN' && state.phase !== 'ROLLING') return;
+            const player = state.players[state.currentPlayerIdx];
+            if (state.playStyle === 'online' && !player.isBot && player.uid !== currentUser?.uid) return;
+
+            const token = player.tokens.find(t => t.id === tokenId);
+            if (!token) return;
+
+            state.phase = 'ANIMATING';
+            state.validTokenIds = [];
+            updateTurnUI();
+            renderTokens();
+
+            const roll = state.diceValue;
+            let bonusEarned = (roll === 6);
+            let moveSfx = 'step';
+
+            if (token.step === -1 && roll === 6) {
+                token.step = 0;
+                sfx.step();
+                renderTokens();
+                addLog(`${player.name} deployed a pawn onto the battlefield!`, player.theme.textClass);
+                await sleep(240);
+            } else {
+                for (let s = 0; s < roll; s++) {
+                    token.step++;
+                    sfx.step();
+                    renderTokens();
+                    await sleep(165);
+                }
+            }
+
+            // Check Crown Goal
+            if (token.step === 56) {
+                sfx.homeGoal();
+                moveSfx = 'goal';
+                bonusEarned = true;
+                addLog(`👑 ${player.name} guided a pawn into the Royal Crown! (+Bonus Roll)`, 'text-amber-300 font-bold');
+                renderScoreboard();
+
+                if (player.tokens.every(t => t.step === 56)) {
+                    await declareVictory(player);
+                    return;
+                }
+            } else if (token.step <= 50) {
+                // Check Capture on outer track
+                const myGlobal = (LUDO_START_INDEX[player.seatIdx] + token.step) % 52;
+                if (!LUDO_SAFE_INDICES.has(myGlobal)) {
+                    let capturedAny = false;
+                    state.players.forEach((opp, oIdx) => {
+                        if (oIdx === state.currentPlayerIdx) return;
+                        opp.tokens.forEach(ot => {
+                            if (ot.step >= 0 && ot.step <= 50) {
+                                const oppGlobal = (LUDO_START_INDEX[opp.seatIdx] + ot.step) % 52;
+                                if (oppGlobal === myGlobal) {
+                                    ot.step = -1;
+                                    capturedAny = true;
+                                    player.stats.captures++;
+                                    addLog(`⚔️ ${player.name} captured ${opp.name}'s pawn! (+Bonus Roll)`, 'text-rose-300 font-bold');
+                                }
+                            }
+                        });
+                    });
+
+                    if (capturedAny) {
+                        sfx.capture();
+                        moveSfx = 'capture';
+                        bonusEarned = true;
+                        renderTokens();
+                        renderScoreboard();
+                        await sleep(260);
+                    }
+                }
+            }
+
+            await advanceToNextPlayer(bonusEarned, moveSfx);
+        }
+
+        /**
+         * Execute Step-by-Step Snakes & Ladders Movement
+         */
+        async function handleSnlMove(roll) {
+            const player = state.players[state.currentPlayerIdx];
+            const token = player.tokens[0];
+            state.phase = 'ANIMATING';
+            updateTurnUI();
+
+            let bonusEarned = (roll === 6);
+            let moveSfx = 'step';
+            const target = token.pos + roll;
+
+            if (target > 100) {
+                // Bounce back from 100
+                const overshoot = target - 100;
+                const stepsForward = 100 - token.pos;
+                for (let i = 0; i < stepsForward; i++) {
+                    token.pos++;
+                    sfx.step();
+                    renderTokens();
+                    await sleep(140);
+                }
+                for (let i = 0; i < overshoot; i++) {
+                    token.pos--;
+                    sfx.step();
+                    renderTokens();
+                    await sleep(140);
+                }
+                addLog(`${player.name} overshot 100 and bounced back to ${token.pos}.`, 'text-amber-200/75');
+            } else {
+                for (let i = 0; i < roll; i++) {
+                    token.pos++;
+                    sfx.step();
+                    renderTokens();
+                    await sleep(150);
+                }
+            }
+
+            renderScoreboard();
+
+            // Check Victory at 100
+            if (token.pos === 100) {
+                await declareVictory(player);
+                return;
+            }
+
+            // Check Ladder
+            if (SNL_LADDERS[token.pos]) {
+                const dest = SNL_LADDERS[token.pos];
+                player.stats.ladders++;
+                addLog(`🪜 ${player.name} climbed a Golden Ladder from ${token.pos} to ${dest}!`, 'text-emerald-300 font-bold');
+                sfx.ladderClimb();
+                moveSfx = 'ladder';
+                await sleep(220);
+                token.pos = dest;
+                renderTokens();
+                renderScoreboard();
+                await sleep(320);
+            }
+            // Check Snake
+            else if (SNL_SNAKES[token.pos]) {
+                const dest = SNL_SNAKES[token.pos];
+                player.stats.snakes++;
+                addLog(`🐍 Oh no! A viper bit ${player.name} at ${token.pos}, sliding down to ${dest}!`, 'text-rose-300 font-bold');
+                sfx.snakeSlide();
+                moveSfx = 'snake';
+                await sleep(220);
+                token.pos = dest;
+                renderTokens();
+                renderScoreboard();
+                await sleep(320);
+            }
+
+            // Check Knockout Bump Rule
+            if (state.knockoutRule && token.pos > 1 && token.pos < 100) {
+                for (let oIdx = 0; oIdx < state.players.length; oIdx++) {
+                    if (oIdx === state.currentPlayerIdx) continue;
+                    const opp = state.players[oIdx];
+                    if (opp.tokens[0].pos === token.pos) {
+                        const bumpedPos = Math.max(1, opp.tokens[0].pos - 5);
+                        opp.tokens[0].pos = bumpedPos;
+                        player.stats.captures++;
+                        sfx.capture();
+                        moveSfx = 'capture';
+                        addLog(`💥 Knockout! ${player.name} bumped ${opp.name} back to ${bumpedPos}!`, 'text-amber-300 font-bold');
+                        renderScoreboard();
+                        renderTokens();
+                        await sleep(280);
+                    }
+                }
+            }
+
+            if (token.pos === 100) {
+                await declareVictory(player);
+                return;
+            }
+
+            await advanceToNextPlayer(bonusEarned, moveSfx);
+        }
+
+        async function advanceToNextPlayer(keepTurn, moveSfx = 'step') {
+            if (state.phase === 'GAME_OVER') return;
+
+            if (!keepTurn) {
+                state.consecutiveSixes = 0;
+                state.currentPlayerIdx = (state.currentPlayerIdx + 1) % state.players.length;
+                if (state.currentPlayerIdx === 0) {
+                    state.roundCount++;
+                }
+            } else {
+                const p = state.players[state.currentPlayerIdx];
+                addLog(`✨ Bonus turn for ${p.name}!`, 'text-amber-300');
+            }
+
+            state.phase = 'IDLE';
+
+            if (state.playStyle === 'online') {
+                await pushOnlineGameState({
+                    rootFields: {
+                        lastAction: { id: Date.now(), type: 'MOVE', sfx: moveSfx }
+                    }
+                });
+            } else {
+                updateTurnUI();
+                renderScoreboard();
+                renderTokens();
+            }
+        }
+
+        /**
+         * ============================================================================
+         * UI UPDATES, SCOREBOARD & LOGGING
+         * ============================================================================
+         */
+        function updateTurnUI() {
+            const player = state.players[state.currentPlayerIdx];
+            if (!player) return;
+
+            const badge = document.getElementById('turnColorBadge');
+            const nameEl = document.getElementById('turnPlayerName');
+            const botTag = document.getElementById('turnBotTag');
+            const instEl = document.getElementById('turnInstruction');
+            const rollBtn = document.getElementById('btnRollDice');
+
+            badge.className = `w-11 h-11 rounded-2xl flex items-center justify-center text-xl font-bold shadow-md border-2 border-white/80 shrink-0 ${player.theme.badgeClass}`;
+            badge.textContent = player.isBot ? '🤖' : '👑';
+            nameEl.textContent = player.name;
+            botTag.classList.toggle('hidden', !player.isBot);
+            document.getElementById('turnCounterBadge').textContent = `Round ${state.roundCount}`;
+
+            const myTurn = isMyTurnLocally(player);
+
+            if (state.phase === 'IDLE') {
+                if (player.isBot) {
+                    instEl.textContent = 'AI Bot is preparing to roll...';
+                    rollBtn.disabled = true;
+                    // In online mode, only the Host executes AI bot turns so they don't double-fire!
+                    if (state.playStyle === 'local' || state.isHost) {
+                        clearTimeout(state.botTimer);
+                        state.botTimer = setTimeout(() => triggerDiceRoll(), 680);
+                    }
+                } else if (myTurn) {
+                    instEl.textContent = 'Your turn! Tap Roll Dice.';
+                    rollBtn.disabled = false;
+                } else {
+                    instEl.textContent = `Waiting for ${player.name} to roll...`;
+                    rollBtn.disabled = true;
+                }
+            } else if (state.phase === 'ROLLING') {
+                instEl.textContent = 'Rolling the royal dice...';
+                rollBtn.disabled = true;
+            } else if (state.phase === 'SELECT_TOKEN') {
+                instEl.textContent = myTurn
+                    ? `Rolled ${state.diceValue}! Tap a glowing pawn to move.`
+                    : `${player.name} is choosing a pawn...`;
+                rollBtn.disabled = true;
+            } else if (state.phase === 'ANIMATING') {
+                instEl.textContent = 'Moving piece...';
+                rollBtn.disabled = true;
+            }
+        }
+
+        function renderScoreboard() {
+            const grid = document.getElementById('scoreboardGrid');
+            grid.innerHTML = '';
+
+            state.players.forEach((p, idx) => {
+                const isTurn = idx === state.currentPlayerIdx;
+                const card = document.createElement('div');
+                card.className = `p-2.5 rounded-xl border transition flex items-center justify-between gap-2 ${
+                    isTurn
+                        ? `bg-amber-500/20 ${p.theme.borderClass} shadow-md`
+                        : 'bg-black/35 border-white/10 opacity-85'
+                }`;
+
+                let progressHtml = '';
+                if (state.mode === 'ludo') {
+                    const crowned = p.tokens.filter(t => t.step === 56).length;
+                    const active = p.tokens.filter(t => t.step >= 0 && t.step < 56).length;
+                    progressHtml = `
+                        <div class="flex items-center gap-1 mt-1">
+                            ${p.tokens.map(t => `
+                                <span class="w-2.5 h-2.5 rounded-full border border-white/50 ${
+                                    t.step === 56 ? 'bg-amber-400' : t.step >= 0 ? '' : 'bg-white/15'
+                                }" style="${t.step >= 0 && t.step < 56 ? `background:${p.theme.hex}` : ''}"></span>
+                            `).join('')}
+                            <span class="text-[10px] text-amber-200/80 ml-1 font-bold">${crowned}/4 ♛</span>
+                        </div>
+                    `;
+                } else {
+                    const pos = p.tokens[0].pos;
+                    progressHtml = `
+                        <div class="w-full bg-white/15 h-1.5 rounded-full mt-1.5 overflow-hidden">
+                            <div class="h-full rounded-full transition-all duration-300" style="width:${pos}%; background:${p.theme.hex}"></div>
+                        </div>
+                    `;
+                }
+
+                card.innerHTML = `
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${p.theme.hex}"></span>
+                            <span class="text-xs font-bold text-white truncate">${p.name}</span>
+                            ${p.isBot ? '<span class="text-[9px] text-sky-300">BOT</span>' : ''}
+                        </div>
+                        ${progressHtml}
+                    </div>
+                    <div class="text-right shrink-0">
+                        <span class="text-xs font-extrabold text-amber-200">
+                            ${state.mode === 'ludo' ? `⚔️${p.stats.captures}` : `#${p.tokens[0].pos}`}
+                        </span>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function addLog(msg, colorClass = 'text-amber-100/85') {
+            state.logHistory.unshift({ text: msg, color: colorClass });
+            if (state.logHistory.length > 35) state.logHistory.pop();
+
+            const log = document.getElementById('gameLog');
+            const entry = document.createElement('div');
+            entry.className = `${colorClass} leading-snug`;
+            entry.textContent = `• ${msg}`;
+            log.prepend(entry);
+        }
+
+        /**
+         * ============================================================================
+         * QUICK EMOJI REACTIONS
+         * ============================================================================
+         */
+        async function sendEmojiReaction(emoji) {
+            sfx.step();
+            const me = state.players.find(p => p.uid === currentUser?.uid) || state.players[state.currentPlayerIdx] || state.players[0];
+            const senderName = me ? me.name : 'Player';
+            const colorHex = me ? me.theme.hex : '#f59e0b';
+
+            if (state.playStyle === 'online' && state.roomCode && db) {
+                const roomRef = getRoomDocRef(state.roomCode);
+                await updateDoc(roomRef, {
+                    lastReaction: {
+                        id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                        emoji,
+                        sender: senderName,
+                        colorHex
+                    }
+                });
+            } else {
+                spawnReactionBubble(emoji, senderName, colorHex);
+            }
+        }
+
+        function spawnReactionBubble(emoji, sender, colorHex) {
+            const stage = document.getElementById('reactionStage');
+            const bubble = document.createElement('div');
+            const randomLeft = 22 + Math.random() * 56;
+            bubble.className = 'reaction-bubble fixed bottom-24 flex flex-col items-center';
+            bubble.style.left = `${randomLeft}%`;
+            bubble.innerHTML = `
+                <div class="text-4xl sm:text-5xl drop-shadow-lg">${emoji}</div>
+                <span class="mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold text-white shadow-md border border-white/40" style="background:${colorHex}">
+                    ${sender}
+                </span>
+            `;
+            stage.appendChild(bubble);
+            setTimeout(() => bubble.remove(), 2500);
+        }
+
+        /**
+         * ============================================================================
+         * VICTORY CELEBRATION & CONFETTI
+         * ============================================================================
+         */
+        async function declareVictory(winner, fromSync = false) {
+            state.phase = 'GAME_OVER';
+            clearTimeout(state.botTimer);
+            sfx.victory();
+            startConfetti();
+
+            if (state.playStyle === 'online' && !fromSync) {
+                await pushOnlineGameState({
+                    winnerSeatIdx: winner.seatIdx,
+                    rootFields: {
+                        status: 'FINISHED',
+                        lastAction: { id: Date.now(), type: 'MOVE', sfx: 'goal' }
+                    }
+                });
+            }
+
+            document.getElementById('winnerTitle').textContent = `${winner.name} Wins!`;
+            document.getElementById('winnerSubtitle').textContent = state.mode === 'ludo'
+                ? `All 4 ${winner.theme.colorName} pawns reached the Royal Crown in ${state.roundCount} rounds!`
+                : `${winner.name} conquered Square 100 in ${state.roundCount} rounds!`;
+
+            const statsGrid = document.getElementById('victoryStatsGrid');
+            if (state.mode === 'ludo') {
+                statsGrid.innerHTML = `
+                    <div class="p-2.5 rounded-xl bg-black/35 border border-amber-500/25">
+                        <div class="text-lg font-bold text-amber-300">${state.roundCount}</div>
+                        <div class="text-[10px] uppercase text-amber-100/70 font-bold">Rounds</div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-black/35 border border-amber-500/25">
+                        <div class="text-lg font-bold text-rose-300">${winner.stats.captures}</div>
+                        <div class="text-[10px] uppercase text-amber-100/70 font-bold">Captures</div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-black/35 border border-amber-500/25">
+                        <div class="text-lg font-bold text-emerald-300">${winner.stats.rolls}</div>
+                        <div class="text-[10px] uppercase text-amber-100/70 font-bold">Dice Rolls</div>
+                    </div>
+                `;
+            } else {
+                statsGrid.innerHTML = `
+                    <div class="p-2.5 rounded-xl bg-black/35 border border-amber-500/25">
+                        <div class="text-lg font-bold text-emerald-300">${winner.stats.ladders}</div>
+                        <div class="text-[10px] uppercase text-amber-100/70 font-bold">Ladders</div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-black/35 border border-amber-500/25">
+                        <div class="text-lg font-bold text-rose-300">${winner.stats.snakes}</div>
+                        <div class="text-[10px] uppercase text-amber-100/70 font-bold">Snakes Hit</div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-black/35 border border-amber-500/25">
+                        <div class="text-lg font-bold text-amber-300">${winner.stats.captures}</div>
+                        <div class="text-[10px] uppercase text-amber-100/70 font-bold">Knockouts</div>
+                    </div>
+                `;
+            }
+
+            setTimeout(() => {
+                document.getElementById('victoryModal').classList.remove('hidden');
+            }, 450);
+        }
+
+        // Lightweight Confetti Particle System
+        let confettiAnimId = null;
+        function startConfetti() {
+            const canvas = document.getElementById('confettiCanvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const colors = ['#fbbf24', '#f43f5e', '#10b981', '#3b82f6', '#a855f7'];
+            const pieces = Array.from({ length: 130 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height - canvas.height,
+                w: 8 + Math.random() * 7,
+                h: 6 + Math.random() * 6,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                vy: 2.5 + Math.random() * 4,
+                vx: (Math.random() - 0.5) * 2.5,
+                rot: Math.random() * 360,
+                vRot: (Math.random() - 0.5) * 8
+            }));
+
+            function frame() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                pieces.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.rot += p.vRot;
+                    if (p.y > canvas.height) p.y = -15;
+
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate((p.rot * Math.PI) / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    ctx.restore();
+                });
+                confettiAnimId = requestAnimationFrame(frame);
+            }
+            frame();
+        }
+
+        function stopConfetti() {
+            if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+            const canvas = document.getElementById('confettiCanvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function sleep(ms) {
+            return new Promise(res => setTimeout(res, ms));
+        }
+
+        /**
+         * ============================================================================
+         * GLOBAL CONTROLS & INITIALIZATION
+         * ============================================================================
+         */
+        window.onload = function () {
+            initFirebase();
+            initLobbyListeners();
+            renderSetupRoster();
+            setDiceOrientation(6);
+
+            document.getElementById('btnRollDice').addEventListener('click', triggerDiceRoll);
+            document.getElementById('diceClickTarget').addEventListener('click', () => {
+                const player = state.players[state.currentPlayerIdx];
+                if (player && isMyTurnLocally(player) && state.phase === 'IDLE') {
+                    triggerDiceRoll();
+                }
+            });
+
+            document.querySelectorAll('.emoji-btn').forEach(btn => {
+                btn.addEventListener('click', () => sendEmojiReaction(btn.dataset.emoji));
+            });
+
+            document.getElementById('btnMute').addEventListener('click', (e) => {
+                sfx.muted = !sfx.muted;
+                e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊';
+            });
+
+            document.getElementById('btnRules').addEventListener('click', () => {
+                document.getElementById('rulesModal').classList.remove('hidden');
+            });
+            document.getElementById('closeRules').addEventListener('click', () => {
+                document.getElementById('rulesModal').classList.add('hidden');
+            });
+
+            const returnToLobby = () => {
+                if (state.playStyle === 'online') {
+                    leaveOnlineRoom();
+                    return;
+                }
+                clearTimeout(state.botTimer);
+                stopConfetti();
+                document.getElementById('victoryModal').classList.add('hidden');
+                document.getElementById('gameScreen').classList.add('hidden');
+                document.getElementById('btnSetupReturn').classList.add('hidden');
+                document.getElementById('setupScreen').classList.remove('hidden');
+            };
+
+            document.getElementById('btnSetupReturn').addEventListener('click', returnToLobby);
+            document.getElementById('btnBackLobby').addEventListener('click', returnToLobby);
+            document.getElementById('btnPlayAgain').addEventListener('click', startNewMatch);
+        };
+    </script>
+</body>
+</html>
