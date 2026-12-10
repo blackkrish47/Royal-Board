@@ -209,7 +209,7 @@
     <div id="reactionStage" class="fixed inset-0 pointer-events-none z-50 overflow-hidden"></div>
 
     <!-- Toast Notification Banner -->
-    <div id="toastBanner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-amber-950/95 border border-amber-400 text-amber-100 text-xs sm:text-sm font-bold shadow-2xl"></div>
+    <div id="toastBanner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-amber-950/95 border border-amber-400 text-amber-100 text-xs sm:text-sm font-bold shadow-2xl text-center max-w-[90vw]"></div>
 
     <!-- TOP HEADER BAR -->
     <header class="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 pb-2 flex items-center justify-between gap-2 z-20">
@@ -248,7 +248,7 @@
                     Online Multiplayer • Pass & Play • Smart AI
                 </span>
                 <h2 class="text-2xl sm:text-4xl font-bold text-amber-50">Choose Your Tabletop Game</h2>
-                <p class="text-amber-200/75 text-sm mt-1">Play online with friends via Room Code or pass & play on one device.</p>
+                <p class="text-amber-200/75 text-sm mt-1">Play online with friends via Room Code / Invite Link or pass & play on one device.</p>
             </div>
 
             <!-- Play Style Tabs: Local vs Online -->
@@ -332,9 +332,12 @@
                     <label class="block text-xs font-bold uppercase tracking-wider text-amber-300 mb-1.5">Your Display Name</label>
                     <input type="text" id="onlinePlayerName" maxlength="14" placeholder="Enter your royal name..."
                         class="w-full bg-white/10 border border-white/20 rounded-xl px-3.5 py-2.5 text-sm sm:text-base font-bold text-white focus:outline-none focus:border-amber-400">
-                    <div class="mt-2 flex items-center justify-between text-[11px] text-amber-200/60">
-                        <span>Player ID: <span id="displayUserId" class="font-mono text-amber-200/90">Connecting...</span></span>
-                        <span id="onlineConnStatus" class="text-emerald-300 font-semibold">● Cloud Ready</span>
+                    <div class="mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] text-amber-200/60">
+                        <span>UID: <span id="displayUserId" class="font-mono text-amber-200/90">Authenticating...</span></span>
+                        <span id="onlineConnStatus" class="text-amber-300 font-semibold">● Connecting to Royal-Board-Club RTDB...</span>
+                    </div>
+                    <div id="firebaseSetupHint" class="hidden mt-2.5 p-2.5 rounded-xl bg-rose-950/80 border border-rose-500/50 text-xs text-rose-200 leading-relaxed">
+                        <!-- Helpful hint if Anonymous Auth or RTDB Rules need enabling -->
                     </div>
                 </div>
 
@@ -346,7 +349,7 @@
                                 <span>✨</span> Host a New Room
                             </h3>
                             <p class="text-xs text-emerald-100/75 mt-1">
-                                Generate a 6-character Room Code to invite up to 3 friends, or fill empty seats with AI bots.
+                                Generate a 6-character Room Code & shareable invite link for up to 3 friends, or fill empty seats with AI bots.
                             </p>
                         </div>
                         <button type="button" id="btnCreateRoom" class="w-full btn-gold py-3 rounded-xl font-display font-bold text-base flex items-center justify-center gap-2">
@@ -386,26 +389,26 @@
                     <h2 id="lobbyGameModeTitle" class="text-2xl sm:text-3xl font-display font-bold text-white mt-1">Classic Ludo Room</h2>
                 </div>
 
-                <!-- Shareable Room Code Box -->
-                <div class="flex items-center gap-2 bg-black/50 border-2 border-amber-400/60 rounded-2xl px-3.5 py-2">
-                    <div>
+                <!-- Shareable Room Code & Link Box -->
+                <div class="flex flex-wrap items-center gap-2 bg-black/50 border-2 border-amber-400/60 rounded-2xl px-3.5 py-2">
+                    <div class="mr-1">
                         <div class="text-[10px] uppercase tracking-wider text-amber-300/80 font-bold">Room Code</div>
                         <div id="lobbyRoomCodeDisplay" class="font-mono text-xl sm:text-2xl font-extrabold tracking-[0.2em] text-amber-300">------</div>
                     </div>
                     <button type="button" id="btnCopyRoomCode" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold text-xs shadow transition flex items-center gap-1">
-                        <span>📋</span> Copy
+                        <span>🔗</span> Copy Invite Link & Code
                     </button>
                 </div>
             </div>
 
-            <!-- 4 Seat Slots Grid -->
+            <!-- 4 Seat Slots Grid (Click open seat to switch color!) -->
             <div class="mb-5">
                 <div class="flex items-center justify-between mb-2.5">
-                    <span class="text-xs font-bold uppercase tracking-wider text-amber-200">Table Seats (2–4 Players)</span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-amber-200">Table Seats (Tap an open seat to switch color)</span>
                     <span id="lobbySeatCountText" class="text-xs text-emerald-300 font-semibold">1 / 4 Seated</span>
                 </div>
                 <div id="lobbySeatsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <!-- Populated live from Firestore -->
+                    <!-- Populated live from Firebase RTDB -->
                 </div>
             </div>
 
@@ -624,61 +627,77 @@
     </div>
 
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+        import { getDatabase, ref, set, get, update, onValue, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 
         /**
          * ============================================================================
-         * FIREBASE CLOUD MULTIPLAYER INITIALIZATION
+         * FIREBASE REALTIME DATABASE CONFIGURATION (GitHub Pages Ready)
          * ============================================================================
          */
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'royal-board-club';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const firebaseConfig = {
+            apiKey: "AIzaSyASat12_mUG7mLPKXVf70hhxexhXaA3xII",
+            authDomain: "royal-board-club.firebaseapp.com",
+            databaseURL: "https://royal-board-club-default-rtdb.firebaseio.com",
+            projectId: "royal-board-club",
+            storageBucket: "royal-board-club.firebasestorage.app",
+            messagingSenderId: "792232154004",
+            appId: "1:792232154004:web:31cc22073ef3e9ee2eb581",
+            measurementId: "G-BWS7PLJZXM"
+        };
 
         let app = null;
         let auth = null;
-        let db = null;
+        let rtdb = null;
         let currentUser = null;
         let roomUnsubscribe = null;
+        let authReadyPromise = null;
 
-        async function initFirebase() {
-            if (!firebaseConfig) {
-                document.getElementById('onlineConnStatus').textContent = '● Offline Mode Only';
-                document.getElementById('onlineConnStatus').className = 'text-amber-300 font-semibold';
-                return;
-            }
-            try {
-                app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
+        function initFirebase() {
+            const statusEl = document.getElementById('onlineConnStatus');
+            const hintEl = document.getElementById('firebaseSetupHint');
 
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
+            authReadyPromise = new Promise(async (resolve) => {
+                try {
+                    app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    rtdb = getDatabase(app);
 
-                onAuthStateChanged(auth, (user) => {
-                    if (user) {
-                        currentUser = user;
-                        document.getElementById('displayUserId').textContent = user.uid;
-                        document.getElementById('onlineConnStatus').textContent = '● Cloud Connected';
-                        const nameInp = document.getElementById('onlinePlayerName');
-                        if (!nameInp.value) {
-                            nameInp.value = `Royal_${user.uid.slice(0, 4).toUpperCase()}`;
+                    onAuthStateChanged(auth, (user) => {
+                        if (user) {
+                            currentUser = user;
+                            document.getElementById('displayUserId').textContent = user.uid.slice(0, 12) + '...';
+                            statusEl.textContent = '● Connected to Royal-Board-Club RTDB';
+                            statusEl.className = 'text-emerald-300 font-semibold';
+                            hintEl.classList.add('hidden');
+
+                            const nameInp = document.getElementById('onlinePlayerName');
+                            if (!nameInp.value) {
+                                nameInp.value = `Royal_${user.uid.slice(0, 4).toUpperCase()}`;
+                            }
+                            resolve(user);
                         }
-                    }
-                });
-            } catch (err) {
-                console.error("Firebase init error:", err);
-                document.getElementById('onlineConnStatus').textContent = '● Connection Error';
-                document.getElementById('onlineConnStatus').className = 'text-rose-400 font-semibold';
-            }
+                    });
+
+                    await signInAnonymously(auth);
+                } catch (err) {
+                    console.error("Firebase init/auth error:", err);
+                    statusEl.textContent = '● Auth / RTDB Setup Needed';
+                    statusEl.className = 'text-rose-400 font-semibold';
+                    hintEl.classList.remove('hidden');
+                    hintEl.innerHTML = `
+                        <b>Firebase Setup Check:</b> Ensure <b>Anonymous</b> sign-in is enabled under <i>Authentication → Sign-in method</i>, 
+                        your GitHub Pages domain (<code>*.github.io</code>) is listed under <i>Authentication → Settings → Authorized domains</i>, 
+                        and Realtime Database rules allow authenticated read/write (<code>".read": "auth != null", ".write": "auth != null"</code>).
+                    `;
+                    resolve(null);
+                }
+            });
         }
 
-        function getRoomDocRef(roomCode) {
-            return doc(db, 'artifacts', appId, 'public', 'data', 'royal_rooms', roomCode);
+        function getRoomRef(roomCode) {
+            return ref(rtdb, `rooms/${roomCode}`);
         }
 
         function generateRoomCode() {
@@ -695,7 +714,7 @@
             el.textContent = msg;
             el.classList.remove('hidden');
             clearTimeout(el._timer);
-            el._timer = setTimeout(() => el.classList.add('hidden'), 2600);
+            el._timer = setTimeout(() => el.classList.add('hidden'), 2800);
         }
 
         /**
@@ -855,64 +874,37 @@
          * ============================================================================
          * LUDO BOARD GEOMETRY (15x15 Grid)
          * ============================================================================
-         * Clockwise 52-tile outer track coordinates [row, col] (0-indexed)
          */
         const LUDO_MAIN_TRACK = [
-            // Red start arm going right (bottom of top-left yard) -> indices 0..4
             [6, 1], [6, 2], [6, 3], [6, 4], [6, 5],
-            // Up into top arm left col -> indices 5..10
             [5, 6], [4, 6], [3, 6], [2, 6], [1, 6], [0, 6],
-            // Top bridge -> index 11
             [0, 7],
-            // Down top arm right col -> indices 12..17 (index 13 is Green start [1,8])
             [0, 8], [1, 8], [2, 8], [3, 8], [4, 8], [5, 8],
-            // Right into right arm top row -> indices 18..23
             [6, 9], [6, 10], [6, 11], [6, 12], [6, 13], [6, 14],
-            // Right bridge -> index 24
             [7, 14],
-            // Left along right arm bottom row -> indices 25..30 (index 26 is Yellow start [8,13])
             [8, 14], [8, 13], [8, 12], [8, 11], [8, 10], [8, 9],
-            // Down into bottom arm right col -> indices 31..36
             [9, 8], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8],
-            // Bottom bridge -> index 37
             [14, 7],
-            // Up bottom arm left col -> indices 38..43 (index 39 is Blue start [13,6])
             [14, 6], [13, 6], [12, 6], [11, 6], [10, 6], [9, 6],
-            // Left into left arm bottom row -> indices 44..49
             [8, 5], [8, 4], [8, 3], [8, 2], [8, 1], [8, 0],
-            // Left bridge -> index 50
             [7, 0],
-            // Step before Red start -> index 51
             [6, 0]
         ];
 
-        // Start index on LUDO_MAIN_TRACK for each player seat (0: Red, 1: Green, 2: Yellow, 3: Blue)
         const LUDO_START_INDEX = [0, 13, 26, 39];
-
-        // Safe indices on LUDO_MAIN_TRACK (4 colored starts + 4 star squares)
         const LUDO_SAFE_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
 
-        // Home stretch coordinates (5 colored cells + 1 final center triangle target)
         const LUDO_HOME_PATHS = [
-            // Player 0 (Red - Left)
             [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [7, 6.35]],
-            // Player 1 (Green - Top)
             [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6.35, 7]],
-            // Player 2 (Yellow - Right)
             [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9], [7, 7.65]],
-            // Player 3 (Blue - Bottom)
             [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [7.65, 7]]
         ];
 
-        // Yard slot positions [row, col] for the 4 pawns of each player
         const LUDO_YARD_SLOTS = [
-            // Player 0 (Red - Top Left 0..5, 0..5)
             [[1.8, 1.8], [1.8, 3.2], [3.2, 1.8], [3.2, 3.2]],
-            // Player 1 (Green - Top Right 0..5, 9..14)
             [[1.8, 10.8], [1.8, 12.2], [3.2, 10.8], [3.2, 12.2]],
-            // Player 2 (Yellow - Bottom Right 9..14, 9..14)
             [[10.8, 10.8], [10.8, 12.2], [12.2, 10.8], [12.2, 12.2]],
-            // Player 3 (Blue - Bottom Left 9..14, 0..5)
             [[10.8, 1.8], [10.8, 3.2], [12.2, 1.8], [12.2, 3.2]]
         ];
 
@@ -977,14 +969,13 @@
 
         /**
          * ============================================================================
-         * SETUP LOBBY & ONLINE ROOM MANAGEMENT
+         * SETUP LOBBY & FIREBASE REALTIME DATABASE ROOM MANAGEMENT
          * ============================================================================
          */
         function renderSetupRoster() {
             const grid = document.getElementById('playerConfigGrid');
             grid.innerHTML = '';
 
-            // Seat mapping: if 2 players in Ludo, use diagonal opposite corners (0 Red & 2 Yellow) for fairness!
             const activeSeatIndices = (state.mode === 'ludo' && state.playerCount === 2)
                 ? [0, 2]
                 : Array.from({ length: state.playerCount }, (_, i) => i);
@@ -1033,27 +1024,33 @@
             });
         }
 
-        function initLobbyListeners() {
-            // Play style switcher (Local vs Online)
+        function switchPlayStyleTab(style) {
+            state.playStyle = style;
             const tabLocal = document.getElementById('tabLocalPlay');
             const tabOnline = document.getElementById('tabOnlinePlay');
 
-            tabLocal.addEventListener('click', () => {
-                state.playStyle = 'local';
-                sfx.step();
-                tabLocal.className = 'py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base bg-amber-500 text-amber-950 shadow transition flex items-center justify-center gap-2';
-                tabOnline.className = 'py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base text-amber-200 hover:bg-white/5 transition flex items-center justify-center gap-2';
-                document.getElementById('localSetupSection').classList.remove('hidden');
-                document.getElementById('onlineSetupSection').classList.add('hidden');
-            });
-
-            tabOnline.addEventListener('click', () => {
-                state.playStyle = 'online';
-                sfx.step();
+            if (style === 'online') {
                 tabOnline.className = 'py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base bg-amber-500 text-amber-950 shadow transition flex items-center justify-center gap-2';
                 tabLocal.className = 'py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base text-amber-200 hover:bg-white/5 transition flex items-center justify-center gap-2';
                 document.getElementById('onlineSetupSection').classList.remove('hidden');
                 document.getElementById('localSetupSection').classList.add('hidden');
+            } else {
+                tabLocal.className = 'py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base bg-amber-500 text-amber-950 shadow transition flex items-center justify-center gap-2';
+                tabOnline.className = 'py-2.5 px-3 rounded-xl font-display font-bold text-sm sm:text-base text-amber-200 hover:bg-white/5 transition flex items-center justify-center gap-2';
+                document.getElementById('localSetupSection').classList.remove('hidden');
+                document.getElementById('onlineSetupSection').classList.add('hidden');
+            }
+        }
+
+        function initLobbyListeners() {
+            document.getElementById('tabLocalPlay').addEventListener('click', () => {
+                sfx.step();
+                switchPlayStyleTab('local');
+            });
+
+            document.getElementById('tabOnlinePlay').addEventListener('click', () => {
+                sfx.step();
+                switchPlayStyleTab('online');
             });
 
             // Mode selection cards
@@ -1115,9 +1112,19 @@
             document.getElementById('btnGuestLeaveLobby').addEventListener('click', leaveOnlineRoom);
         }
 
+        function normalizeSeats(rawSeats) {
+            const arr = [null, null, null, null];
+            if (!rawSeats) return arr;
+            for (let i = 0; i < 4; i++) {
+                if (rawSeats[i]) arr[i] = rawSeats[i];
+            }
+            return arr;
+        }
+
         async function createOnlineRoom() {
-            if (!db || !currentUser) {
-                showToast('Cloud multiplayer is still connecting. Please wait a second...');
+            await authReadyPromise;
+            if (!rtdb || !currentUser) {
+                showToast('Please enable Anonymous Auth in Firebase Console first.');
                 return;
             }
             sfx.init();
@@ -1125,14 +1132,11 @@
 
             const hostName = document.getElementById('onlinePlayerName').value.trim() || 'Host';
             const roomCode = generateRoomCode();
-            const roomRef = getRoomDocRef(roomCode);
+            const roomRef = getRoomRef(roomCode);
 
-            const initialSeats = [
-                { seatIdx: 0, uid: currentUser.uid, name: hostName, isBot: false, ready: true },
-                null,
-                null,
-                null
-            ];
+            const initialSeats = {
+                0: { seatIdx: 0, uid: currentUser.uid, name: hostName, isBot: false, ready: true, online: true }
+            };
 
             const roomPayload = {
                 roomCode,
@@ -1141,28 +1145,30 @@
                 mode: state.mode,
                 knockoutRule: state.knockoutRule,
                 seats: initialSeats,
-                createdAt: Date.now(),
-                gameState: null,
-                lastAction: null,
-                lastReaction: null
+                createdAt: serverTimestamp()
             };
 
             try {
-                await setDoc(roomRef, roomPayload);
+                await set(roomRef, roomPayload);
+                // Register presence disconnect cleanup on host's seat while in lobby
+                onDisconnect(ref(rtdb, `rooms/${roomCode}/seats/0/online`)).set(false);
+
                 state.playStyle = 'online';
                 state.roomCode = roomCode;
                 state.isHost = true;
+                updateUrlRoomParam(roomCode);
                 subscribeToRoom(roomCode);
-                showToast(`Room ${roomCode} created!`);
+                showToast(`Room ${roomCode} created! Share the invite link.`);
             } catch (err) {
                 console.error('Create room error:', err);
-                showToast('Could not create room. Try again.');
+                showToast('RTDB write blocked — check Realtime Database Rules.');
             }
         }
 
         async function joinOnlineRoom() {
-            if (!db || !currentUser) {
-                showToast('Cloud multiplayer is still connecting...');
+            await authReadyPromise;
+            if (!rtdb || !currentUser) {
+                showToast('Please enable Anonymous Auth in Firebase Console first.');
                 return;
             }
             const rawCode = document.getElementById('joinRoomCodeInput').value.trim().toUpperCase();
@@ -1173,26 +1179,32 @@
 
             sfx.init();
             const playerName = document.getElementById('onlinePlayerName').value.trim() || 'Guest';
-            const roomRef = getRoomDocRef(rawCode);
+            const roomRef = getRoomRef(rawCode);
 
             try {
-                const snap = await getDoc(roomRef);
+                const snap = await get(roomRef);
                 if (!snap.exists()) {
                     showToast(`Room "${rawCode}" not found!`);
                     return;
                 }
 
-                const data = snap.data();
-                const seats = data.seats || [null, null, null, null];
+                const data = snap.val();
+                const seats = normalizeSeats(data.seats);
 
                 // Check if already seated (rejoining)
                 let existingIdx = seats.findIndex(s => s && s.uid === currentUser.uid);
-                if (existingIdx === -1) {
+                if (existingIdx !== -1) {
+                    await update(ref(rtdb, `rooms/${rawCode}/seats/${existingIdx}`), {
+                        name: playerName,
+                        online: true
+                    });
+                    onDisconnect(ref(rtdb, `rooms/${rawCode}/seats/${existingIdx}/online`)).set(false);
+                } else {
                     if (data.status !== 'WAITING') {
                         showToast('Match already in progress!');
                         return;
                     }
-                    // Find an empty seat (or replace an AI bot seat if host filled them)
+                    // Find an empty seat (or replace an AI bot seat)
                     let openIdx = seats.findIndex(s => s === null);
                     if (openIdx === -1) {
                         openIdx = seats.findIndex(s => s && s.isBot);
@@ -1201,19 +1213,23 @@
                         showToast('Room is full (4/4 players)!');
                         return;
                     }
-                    seats[openIdx] = {
+
+                    const seatData = {
                         seatIdx: openIdx,
                         uid: currentUser.uid,
                         name: playerName,
                         isBot: false,
-                        ready: true
+                        ready: true,
+                        online: true
                     };
-                    await updateDoc(roomRef, { seats });
+                    await set(ref(rtdb, `rooms/${rawCode}/seats/${openIdx}`), seatData);
+                    onDisconnect(ref(rtdb, `rooms/${rawCode}/seats/${openIdx}/online`)).set(false);
                 }
 
                 state.playStyle = 'online';
                 state.roomCode = rawCode;
                 state.isHost = (data.hostUid === currentUser.uid);
+                updateUrlRoomParam(rawCode);
                 sfx.sixRolled();
                 subscribeToRoom(rawCode);
                 showToast(`Joined Room ${rawCode}!`);
@@ -1223,59 +1239,98 @@
             }
         }
 
+        async function switchSeatInLobby(targetSeatIdx) {
+            if (!state.roomCode || !currentUser || !rtdb) return;
+            const snap = await get(getRoomRef(state.roomCode));
+            if (!snap.exists()) return;
+            const data = snap.val();
+            if (data.status !== 'WAITING') return;
+
+            const seats = normalizeSeats(data.seats);
+            const currentIdx = seats.findIndex(s => s && s.uid === currentUser.uid);
+            if (currentIdx === -1 || currentIdx === targetSeatIdx) return;
+
+            const targetSeat = seats[targetSeatIdx];
+            if (targetSeat && !targetSeat.isBot) return; // Occupied by another human
+
+            const mySeat = { ...seats[currentIdx], seatIdx: targetSeatIdx };
+            const updates = {};
+            updates[`rooms/${state.roomCode}/seats/${currentIdx}`] = targetSeat && targetSeat.isBot
+                ? { ...targetSeat, seatIdx: currentIdx, name: `${PLAYER_THEMES[currentIdx].defaultName} Bot` }
+                : null;
+            updates[`rooms/${state.roomCode}/seats/${targetSeatIdx}`] = mySeat;
+
+            sfx.step();
+            await update(ref(rtdb), updates);
+            onDisconnect(ref(rtdb, `rooms/${state.roomCode}/seats/${targetSeatIdx}/online`)).set(false);
+        }
+
+        function updateUrlRoomParam(code) {
+            try {
+                const url = new URL(window.location.href);
+                if (code) url.searchParams.set('room', code);
+                else url.searchParams.delete('room');
+                window.history.replaceState({}, '', url);
+            } catch (_) {}
+        }
+
         function copyRoomInvite() {
             if (!state.roomCode) return;
-            const shareText = `Join my Royal Board Club game! Room Code: ${state.roomCode}`;
+            const inviteUrl = new URL(window.location.href);
+            inviteUrl.searchParams.set('room', state.roomCode);
+            const shareText = `Join my Royal Board Club game! Room Code: ${state.roomCode} — ${inviteUrl.toString()}`;
+
             const tempInput = document.createElement('input');
-            tempInput.value = state.roomCode;
+            tempInput.value = shareText;
             document.body.appendChild(tempInput);
             tempInput.select();
             document.execCommand('copy');
             document.body.removeChild(tempInput);
             sfx.step();
-            showToast(`Copied Room Code: ${state.roomCode}`);
+            showToast(`Copied Invite Link & Code (${state.roomCode})!`);
         }
 
         async function hostFillEmptySeatsWithBots() {
             if (!state.isHost || !state.roomCode) return;
-            const roomRef = getRoomDocRef(state.roomCode);
-            const snap = await getDoc(roomRef);
+            const snap = await get(getRoomRef(state.roomCode));
             if (!snap.exists()) return;
-            const seats = snap.data().seats || [null, null, null, null];
+            const seats = normalizeSeats(snap.val().seats);
 
             const hasBots = seats.some(s => s && s.isBot);
-            const updatedSeats = seats.map((seat, idx) => {
+            const updates = {};
+            for (let idx = 0; idx < 4; idx++) {
+                const seat = seats[idx];
                 if (hasBots) {
-                    return (seat && seat.isBot) ? null : seat;
-                } else {
-                    if (!seat) {
-                        return {
-                            seatIdx: idx,
-                            uid: `bot_${idx}`,
-                            name: `${PLAYER_THEMES[idx].defaultName} Bot`,
-                            isBot: true,
-                            ready: true
-                        };
-                    }
-                    return seat;
+                    if (seat && seat.isBot) updates[`rooms/${state.roomCode}/seats/${idx}`] = null;
+                } else if (!seat) {
+                    updates[`rooms/${state.roomCode}/seats/${idx}`] = {
+                        seatIdx: idx,
+                        uid: `bot_${idx}`,
+                        name: `${PLAYER_THEMES[idx].defaultName} Bot`,
+                        isBot: true,
+                        ready: true,
+                        online: true
+                    };
                 }
-            });
+            }
 
             sfx.step();
-            await updateDoc(roomRef, { seats: updatedSeats });
+            if (Object.keys(updates).length > 0) {
+                await update(ref(rtdb), updates);
+            }
         }
 
         async function guestToggleReady() {
             if (!state.roomCode || !currentUser) return;
-            const roomRef = getRoomDocRef(state.roomCode);
-            const snap = await getDoc(roomRef);
+            const snap = await get(getRoomRef(state.roomCode));
             if (!snap.exists()) return;
-            const seats = snap.data().seats || [];
-            const mySeat = seats.find(s => s && s.uid === currentUser.uid);
-            if (mySeat) {
-                mySeat.ready = !mySeat.ready;
+            const seats = normalizeSeats(snap.val().seats);
+            const myIdx = seats.findIndex(s => s && s.uid === currentUser.uid);
+            if (myIdx !== -1) {
                 sfx.step();
-                await updateDoc(roomRef, { seats });
+                await update(ref(rtdb, `rooms/${state.roomCode}/seats/${myIdx}`), {
+                    ready: !seats[myIdx].ready
+                });
             }
         }
 
@@ -1283,15 +1338,23 @@
             clearTimeout(state.botTimer);
             stopConfetti();
 
-            if (state.roomCode && currentUser && db) {
+            if (state.roomCode && currentUser && rtdb) {
                 try {
-                    const roomRef = getRoomDocRef(state.roomCode);
-                    const snap = await getDoc(roomRef);
+                    const snap = await get(getRoomRef(state.roomCode));
                     if (snap.exists()) {
-                        const data = snap.data();
-                        if (data.status === 'WAITING') {
-                            const seats = (data.seats || []).map(s => (s && s.uid === currentUser.uid) ? null : s);
-                            await updateDoc(roomRef, { seats });
+                        const data = snap.val();
+                        const seats = normalizeSeats(data.seats);
+                        const myIdx = seats.findIndex(s => s && s.uid === currentUser.uid);
+
+                        if (data.status === 'WAITING' && myIdx !== -1) {
+                            await set(ref(rtdb, `rooms/${state.roomCode}/seats/${myIdx}`), null);
+                            // Migrate host if host left
+                            if (data.hostUid === currentUser.uid) {
+                                const nextHuman = seats.find((s, i) => i !== myIdx && s && !s.isBot);
+                                if (nextHuman) {
+                                    await update(getRoomRef(state.roomCode), { hostUid: nextHuman.uid });
+                                }
+                            }
                         }
                     }
                 } catch (e) {
@@ -1308,6 +1371,7 @@
             state.isHost = false;
             state.lastSyncedRollId = null;
             state.lastSyncedMoveId = null;
+            updateUrlRoomParam(null);
 
             document.getElementById('onlineRoomPill').classList.add('hidden');
             document.getElementById('waitingLobbyScreen').classList.add('hidden');
@@ -1319,18 +1383,18 @@
 
         function subscribeToRoom(roomCode) {
             if (roomUnsubscribe) roomUnsubscribe();
-            const roomRef = getRoomDocRef(roomCode);
+            const roomRef = getRoomRef(roomCode);
 
-            roomUnsubscribe = onSnapshot(roomRef, (snap) => {
+            roomUnsubscribe = onValue(roomRef, (snap) => {
                 if (!snap.exists()) {
                     showToast('Room was closed.');
                     leaveOnlineRoom();
                     return;
                 }
-                const roomData = snap.data();
+                const roomData = snap.val();
                 state.isHost = (roomData.hostUid === currentUser?.uid);
                 state.mode = roomData.mode;
-                state.knockoutRule = roomData.knockoutRule;
+                state.knockoutRule = Boolean(roomData.knockoutRule);
 
                 // Update header badge
                 document.getElementById('onlineRoomPill').classList.remove('hidden');
@@ -1348,8 +1412,8 @@
                     syncOnlineGameState(roomData);
                 }
             }, (error) => {
-                console.error('Room snapshot error:', error);
-                showToast('Lost connection to room.');
+                console.error('RTDB listener error:', error);
+                showToast('Lost connection to Realtime Database.');
             });
         }
 
@@ -1365,7 +1429,7 @@
                 ? '🏰 Classic Ludo Room'
                 : `🐍🪜 Snakes & Ladders ${roomData.knockoutRule ? '(Knockout)' : ''}`;
 
-            const seats = roomData.seats || [null, null, null, null];
+            const seats = normalizeSeats(roomData.seats);
             const seatedCount = seats.filter(Boolean).length;
             document.getElementById('lobbySeatCountText').textContent = `${seatedCount} / 4 Seated`;
 
@@ -1378,7 +1442,7 @@
                 if (seat) {
                     const isMe = seat.uid === currentUser?.uid;
                     const isRoomHost = seat.uid === roomData.hostUid;
-                    card.className = `p-3.5 rounded-2xl bg-black/45 border-2 ${theme.borderClass} flex items-center justify-between gap-2`;
+                    card.className = `p-3.5 rounded-2xl bg-black/45 border-2 ${theme.borderClass} flex items-center justify-between gap-2 ${seat.isBot ? 'cursor-pointer hover:bg-black/60' : ''}`;
                     card.innerHTML = `
                         <div class="flex items-center gap-3 min-w-0">
                             <div class="w-10 h-10 rounded-xl ${theme.badgeClass} flex items-center justify-center font-display font-bold text-base shrink-0 shadow">
@@ -1399,19 +1463,23 @@
                             ${seat.isBot ? 'AI READY' : seat.ready ? 'READY' : 'WAITING'}
                         </span>
                     `;
+                    if (seat.isBot) {
+                        card.addEventListener('click', () => switchSeatInLobby(idx));
+                    }
                 } else {
-                    card.className = 'p-3.5 rounded-2xl bg-black/20 border-2 border-dashed border-white/15 flex items-center justify-between gap-2 opacity-70';
+                    card.className = 'p-3.5 rounded-2xl bg-black/20 border-2 border-dashed border-white/20 hover:border-amber-400/60 cursor-pointer flex items-center justify-between gap-2 opacity-80 hover:opacity-100 transition';
                     card.innerHTML = `
                         <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white/40 font-bold">
+                            <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white/60 font-bold">
                                 +
                             </div>
                             <div>
-                                <div class="font-bold text-white/60 text-sm">Open Seat (${theme.defaultName})</div>
-                                <div class="text-[11px] text-white/40">Share code ${roomData.roomCode} to invite</div>
+                                <div class="font-bold text-white/80 text-sm">Open Seat (${theme.defaultName})</div>
+                                <div class="text-[11px] text-amber-200/60">Tap to claim this color</div>
                             </div>
                         </div>
                     `;
+                    card.addEventListener('click', () => switchSeatInLobby(idx));
                 }
                 grid.appendChild(card);
             });
@@ -1431,12 +1499,11 @@
 
         async function hostStartOnlineMatch() {
             if (!state.isHost || !state.roomCode) return;
-            const roomRef = getRoomDocRef(state.roomCode);
-            const snap = await getDoc(roomRef);
+            const snap = await get(getRoomRef(state.roomCode));
             if (!snap.exists()) return;
 
-            const roomData = snap.data();
-            const activeSeats = (roomData.seats || []).filter(Boolean);
+            const roomData = snap.val();
+            const activeSeats = normalizeSeats(roomData.seats).filter(Boolean);
             if (activeSeats.length < 2) {
                 showToast('Need at least 2 players to start!');
                 return;
@@ -1447,19 +1514,16 @@
                 activeSeats[1].seatIdx = 2;
             }
 
-            const players = activeSeats.map(seat => {
-                const theme = PLAYER_THEMES[seat.seatIdx];
-                return {
-                    seatIdx: seat.seatIdx,
-                    uid: seat.uid,
-                    name: seat.name,
-                    isBot: seat.isBot,
-                    tokens: roomData.mode === 'ludo'
-                        ? [0, 1, 2, 3].map(id => ({ id, step: -1 }))
-                        : [{ id: 0, pos: 1 }],
-                    stats: { rolls: 0, captures: 0, ladders: 0, snakes: 0 }
-                };
-            });
+            const players = activeSeats.map(seat => ({
+                seatIdx: seat.seatIdx,
+                uid: seat.uid,
+                name: seat.name,
+                isBot: Boolean(seat.isBot),
+                tokens: roomData.mode === 'ludo'
+                    ? [0, 1, 2, 3].map(id => ({ id, step: -1 }))
+                    : [{ id: 0, pos: 1 }],
+                stats: { rolls: 0, captures: 0, ladders: 0, snakes: 0 }
+            }));
 
             const initialGameState = {
                 players,
@@ -1469,12 +1533,12 @@
                 phase: 'IDLE',
                 validTokenIds: [],
                 roundCount: 1,
-                winnerSeatIdx: null,
+                winnerSeatIdx: -1,
                 logHistory: [{ text: `Online match started! ${players.length} players ready.`, color: 'text-amber-300 font-semibold' }]
             };
 
             sfx.sixRolled();
-            await updateDoc(roomRef, {
+            await update(getRoomRef(state.roomCode), {
                 status: 'PLAYING',
                 gameState: initialGameState,
                 lastAction: { id: Date.now(), type: 'START' }
@@ -1491,18 +1555,24 @@
             document.getElementById('gameScreen').classList.remove('hidden');
             document.getElementById('btnSetupReturn').classList.remove('hidden');
 
-            // Rehydrate theme references onto players
-            state.players = gs.players.map(p => ({
+            // Rehydrate theme references onto players (RTDB returns arrays or numeric-keyed objects)
+            const rawPlayers = Array.isArray(gs.players) ? gs.players : Object.values(gs.players || {});
+            state.players = rawPlayers.map(p => ({
                 ...p,
+                tokens: Array.isArray(p.tokens) ? p.tokens : Object.values(p.tokens || {}),
                 theme: PLAYER_THEMES[p.seatIdx]
             }));
-            state.currentPlayerIdx = gs.currentPlayerIdx;
-            state.diceValue = gs.diceValue;
-            state.consecutiveSixes = gs.consecutiveSixes;
-            state.phase = gs.phase;
-            state.validTokenIds = gs.validTokenIds || [];
-            state.roundCount = gs.roundCount;
-            state.logHistory = gs.logHistory || [];
+            state.currentPlayerIdx = gs.currentPlayerIdx || 0;
+            state.diceValue = gs.diceValue || 6;
+            state.consecutiveSixes = gs.consecutiveSixes || 0;
+            state.phase = gs.phase || 'IDLE';
+            state.validTokenIds = gs.validTokenIds
+                ? (Array.isArray(gs.validTokenIds) ? gs.validTokenIds : Object.values(gs.validTokenIds))
+                : [];
+            state.roundCount = gs.roundCount || 1;
+            state.logHistory = gs.logHistory
+                ? (Array.isArray(gs.logHistory) ? gs.logHistory : Object.values(gs.logHistory))
+                : [];
 
             if (wasHidden) {
                 document.getElementById('headerSubtitle').textContent = state.mode === 'ludo'
@@ -1551,7 +1621,7 @@
             renderScoreboard();
             updateTurnUI();
 
-            if (roomData.status === 'FINISHED' && gs.winnerSeatIdx !== null) {
+            if (roomData.status === 'FINISHED' && gs.winnerSeatIdx !== undefined && gs.winnerSeatIdx !== -1) {
                 const winner = state.players.find(p => p.seatIdx === gs.winnerSeatIdx) || state.players[0];
                 if (document.getElementById('victoryModal').classList.contains('hidden')) {
                     declareVictory(winner, true);
@@ -1560,11 +1630,10 @@
         }
 
         async function pushOnlineGameState(extraUpdates = {}) {
-            if (state.playStyle !== 'online' || !state.roomCode) return;
-            const roomRef = getRoomDocRef(state.roomCode);
+            if (state.playStyle !== 'online' || !state.roomCode || !rtdb) return;
             const cleanPlayers = state.players.map(({ theme, ...rest }) => rest);
 
-            const payload = {
+            const updates = {
                 gameState: {
                     players: cleanPlayers,
                     currentPlayerIdx: state.currentPlayerIdx,
@@ -1573,16 +1642,16 @@
                     phase: state.phase,
                     validTokenIds: state.validTokenIds,
                     roundCount: state.roundCount,
-                    winnerSeatIdx: extraUpdates.winnerSeatIdx ?? null,
+                    winnerSeatIdx: extraUpdates.winnerSeatIdx ?? -1,
                     logHistory: state.logHistory.slice(0, 35)
                 },
-                ...extraUpdates.rootFields
+                ...(extraUpdates.rootFields || {})
             };
 
             try {
-                await updateDoc(roomRef, payload);
+                await update(getRoomRef(state.roomCode), updates);
             } catch (err) {
-                console.error('Sync push error:', err);
+                console.error('RTDB sync push error:', err);
             }
         }
 
@@ -1675,13 +1744,11 @@
             grid.innerHTML = '';
             svg.innerHTML = '';
 
-            // Helper map for main track cells
             const trackLookup = new Map();
             LUDO_MAIN_TRACK.forEach(([r, c], idx) => {
                 trackLookup.set(`${r},${c}`, idx);
             });
 
-            // Helper map for home paths
             const homeLookup = new Map();
             LUDO_HOME_PATHS.forEach((path, pIdx) => {
                 path.slice(0, 5).forEach(([r, c]) => {
@@ -1694,7 +1761,6 @@
                     const cell = document.createElement('div');
                     cell.className = 'ludo-cell relative flex items-center justify-center';
 
-                    // Check if part of 6x6 Home Yards
                     const inTopLeft = r < 6 && c < 6;
                     const inTopRight = r < 6 && c > 8;
                     const inBottomRight = r > 8 && c > 8;
@@ -1717,14 +1783,12 @@
                         cell.style.backgroundColor = PLAYER_THEMES[pIdx].hex;
                     } else if (trackLookup.has(key)) {
                         const tIdx = trackLookup.get(key);
-                        // Colored starting squares
                         if (tIdx === 0) cell.style.backgroundColor = PLAYER_THEMES[0].hex;
                         else if (tIdx === 13) cell.style.backgroundColor = PLAYER_THEMES[1].hex;
                         else if (tIdx === 26) cell.style.backgroundColor = PLAYER_THEMES[2].hex;
                         else if (tIdx === 39) cell.style.backgroundColor = PLAYER_THEMES[3].hex;
                         else cell.style.backgroundColor = '#fffdf9';
 
-                        // Star icons on safe zones
                         if (LUDO_SAFE_INDICES.has(tIdx)) {
                             const isColoredStart = [0, 13, 26, 39].includes(tIdx);
                             cell.innerHTML = `<span class="text-[11px] sm:text-sm ${isColoredStart ? 'text-white' : 'text-amber-500'}">★</span>`;
@@ -1735,7 +1799,6 @@
                 }
             }
 
-            // Draw SVG overlays: Inner white yard boxes + 4 yard circles + Center 4-color Crown Triangles
             const unit = 1000 / 15;
             let svgContent = '';
 
@@ -1759,7 +1822,6 @@
                 });
             });
 
-            // Center 3x3 Goal Triangles (6..9, 6..9)
             const c0 = 6 * unit;
             const c1 = 9 * unit;
             const mid = 7.5 * unit;
@@ -1775,9 +1837,6 @@
             svg.innerHTML = svgContent;
         }
 
-        /**
-         * Convert Snakes & Ladders square (1..100) to [row, col] (0..9, where row 0 is top)
-         */
         function snlSquareToRowCol(sq) {
             const zeroIdx = sq - 1;
             const rowFromBottom = Math.floor(zeroIdx / 10);
@@ -1829,7 +1888,6 @@
                 }
             }
 
-            // Render Crisp Wooden/Golden Ladders & Slithering Snakes in SVG
             let svgContent = '';
 
             // 1. Draw Ladders
@@ -1847,7 +1905,6 @@
                 const nx = (-dy / len) * 13;
                 const ny = (dx / len) * 13;
 
-                // Rails
                 svgContent += `
                     <line x1="${x1 + nx}" y1="${y1 + ny}" x2="${x2 + nx}" y2="${y2 + ny}" stroke="#92400e" stroke-width="7" stroke-linecap="round"/>
                     <line x1="${x1 + nx}" y1="${y1 + ny}" x2="${x2 + nx}" y2="${y2 + ny}" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
@@ -1855,7 +1912,6 @@
                     <line x1="${x1 - nx}" y1="${y1 - ny}" x2="${x2 - nx}" y2="${y2 - ny}" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
                 `;
 
-                // Rungs
                 const steps = Math.max(3, Math.floor(len / 34));
                 for (let i = 1; i < steps; i++) {
                     const t = i / steps;
@@ -1895,7 +1951,6 @@
                     <path d="${pathD}" fill="none" stroke="#1e293b" stroke-width="14" stroke-linecap="round" opacity="0.25"/>
                     <path d="${pathD}" fill="none" stroke="${sColor}" stroke-width="11" stroke-linecap="round"/>
                     <path d="${pathD}" fill="none" stroke="#fef08a" stroke-width="3" stroke-dasharray="8 12" stroke-linecap="round" opacity="0.85"/>
-                    <!-- Snake Head -->
                     <circle cx="${x1}" cy="${y1}" r="13" fill="${sColor}" stroke="#fff" stroke-width="2.5"/>
                     <circle cx="${x1 - 4}" cy="${y1 - 3}" r="2.3" fill="#fff"/>
                     <circle cx="${x1 + 4}" cy="${y1 - 3}" r="2.3" fill="#fff"/>
@@ -1923,7 +1978,6 @@
                 const [r, c] = LUDO_MAIN_TRACK[globalIdx];
                 return { topPct: ((r + 0.5) / 15) * 100, leftPct: ((c + 0.5) / 15) * 100 };
             }
-            // Home stretch: step 51..56 -> index 0..5
             const homeIdx = Math.min(5, token.step - 51);
             const [r, c] = LUDO_HOME_PATHS[seat][homeIdx];
             return { topPct: ((r + 0.5) / 15) * 100, leftPct: ((c + 0.5) / 15) * 100 };
@@ -1938,7 +1992,6 @@
             const layer = document.getElementById('tokensLayer');
             layer.innerHTML = '';
 
-            // Group tokens sharing exact same board location to fan them slightly
             const coordMap = new Map();
             const items = [];
 
@@ -1993,7 +2046,6 @@
                 el.style.transform = `translate(-50%, -55%) scale(${scale})`;
                 el.style.zIndex = isSelectable ? 40 : (15 + item.pIdx);
 
-                // Glossy 3D Pawn SVG
                 el.innerHTML = `
                     ${isSelectable ? `<span class="token-ring absolute inset-0 rounded-full border-2 border-amber-400"></span>` : ''}
                     <svg viewBox="0 0 40 40" class="w-full h-full overflow-visible">
@@ -2039,7 +2091,6 @@
             if (state.phase !== 'IDLE') return;
             const player = state.players[state.currentPlayerIdx];
 
-            // Permission check: in online mode, only active player (or host for AI bots) can roll
             if (state.playStyle === 'online') {
                 if (player.isBot && !state.isHost) return;
                 if (!player.isBot && player.uid !== currentUser?.uid) return;
@@ -2076,7 +2127,6 @@
                     });
                 }
 
-                // Three consecutive 6s penalty
                 if (state.consecutiveSixes >= 3) {
                     addLog(`Triple 6s! ${player.name}'s turn is forfeited.`, 'text-rose-300');
                     state.consecutiveSixes = 0;
@@ -2093,9 +2143,9 @@
 
             if (state.mode === 'ludo') {
                 const validTokens = player.tokens.filter(t => {
-                    if (t.step === 56) return false; // Already crowned
-                    if (t.step === -1) return roll === 6; // Needs 6 to deploy
-                    return (t.step + roll) <= 56; // Exact roll to crown
+                    if (t.step === 56) return false;
+                    if (t.step === -1) return roll === 6;
+                    return (t.step + roll) <= 56;
                 });
 
                 if (validTokens.length === 0) {
@@ -2106,7 +2156,6 @@
 
                 state.validTokenIds = validTokens.map(t => t.id);
 
-                // Auto-move if AI Bot OR if human only has 1 logical choice
                 const distinctStates = new Set(validTokens.map(t => t.step));
                 if (player.isBot) {
                     const chosenId = chooseBestLudoBotToken(player, validTokens, roll);
@@ -2122,14 +2171,10 @@
                     }
                 }
             } else {
-                // Snakes & Ladders Deluxe (1 token per player)
                 handleSnlMove(roll);
             }
         }
 
-        /**
-         * Smart AI Heuristic for Classic Ludo
-         */
         function chooseBestLudoBotToken(player, validTokens, roll) {
             let bestScore = -999;
             let bestId = validTokens[0].id;
@@ -2137,15 +2182,14 @@
             validTokens.forEach(token => {
                 let score = 0;
                 if (token.step === -1 && roll === 6) {
-                    score += 85; // High priority to deploy pawns
+                    score += 85;
                 } else {
                     const targetStep = token.step + roll;
-                    if (targetStep === 56) score += 120; // Crown goal!
-                    else if (targetStep > 50 && token.step <= 50) score += 75; // Enter safe home stretch
+                    if (targetStep === 56) score += 120;
+                    else if (targetStep > 50 && token.step <= 50) score += 75;
 
                     if (targetStep <= 50) {
                         const globalIdx = (LUDO_START_INDEX[player.seatIdx] + targetStep) % 52;
-                        // Check if this captures an opponent
                         const canCapture = state.players.some((opp, oIdx) => {
                             if (oIdx === state.currentPlayerIdx || LUDO_SAFE_INDICES.has(globalIdx)) return false;
                             return opp.tokens.some(ot => ot.step >= 0 && ot.step <= 50 && ((LUDO_START_INDEX[opp.seatIdx] + ot.step) % 52) === globalIdx);
@@ -2153,7 +2197,7 @@
                         if (canCapture) score += 110;
                         if (LUDO_SAFE_INDICES.has(globalIdx)) score += 45;
                     }
-                    score += token.step * 0.6; // Prefer advancing lead pawn
+                    score += token.step * 0.6;
                 }
 
                 if (score > bestScore) {
@@ -2165,9 +2209,6 @@
             return bestId;
         }
 
-        /**
-         * Execute Step-by-Step Ludo Pawn Movement
-         */
         async function handleTokenSelection(tokenId) {
             if (state.phase !== 'SELECT_TOKEN' && state.phase !== 'ROLLING') return;
             const player = state.players[state.currentPlayerIdx];
@@ -2200,7 +2241,6 @@
                 }
             }
 
-            // Check Crown Goal
             if (token.step === 56) {
                 sfx.homeGoal();
                 moveSfx = 'goal';
@@ -2213,7 +2253,6 @@
                     return;
                 }
             } else if (token.step <= 50) {
-                // Check Capture on outer track
                 const myGlobal = (LUDO_START_INDEX[player.seatIdx] + token.step) % 52;
                 if (!LUDO_SAFE_INDICES.has(myGlobal)) {
                     let capturedAny = false;
@@ -2246,9 +2285,6 @@
             await advanceToNextPlayer(bonusEarned, moveSfx);
         }
 
-        /**
-         * Execute Step-by-Step Snakes & Ladders Movement
-         */
         async function handleSnlMove(roll) {
             const player = state.players[state.currentPlayerIdx];
             const token = player.tokens[0];
@@ -2260,7 +2296,6 @@
             const target = token.pos + roll;
 
             if (target > 100) {
-                // Bounce back from 100
                 const overshoot = target - 100;
                 const stepsForward = 100 - token.pos;
                 for (let i = 0; i < stepsForward; i++) {
@@ -2287,13 +2322,11 @@
 
             renderScoreboard();
 
-            // Check Victory at 100
             if (token.pos === 100) {
                 await declareVictory(player);
                 return;
             }
 
-            // Check Ladder
             if (SNL_LADDERS[token.pos]) {
                 const dest = SNL_LADDERS[token.pos];
                 player.stats.ladders++;
@@ -2305,9 +2338,7 @@
                 renderTokens();
                 renderScoreboard();
                 await sleep(320);
-            }
-            // Check Snake
-            else if (SNL_SNAKES[token.pos]) {
+            } else if (SNL_SNAKES[token.pos]) {
                 const dest = SNL_SNAKES[token.pos];
                 player.stats.snakes++;
                 addLog(`🐍 Oh no! A viper bit ${player.name} at ${token.pos}, sliding down to ${dest}!`, 'text-rose-300 font-bold');
@@ -2320,7 +2351,6 @@
                 await sleep(320);
             }
 
-            // Check Knockout Bump Rule
             if (state.knockoutRule && token.pos > 1 && token.pos < 100) {
                 for (let oIdx = 0; oIdx < state.players.length; oIdx++) {
                     if (oIdx === state.currentPlayerIdx) continue;
@@ -2403,7 +2433,6 @@
                 if (player.isBot) {
                     instEl.textContent = 'AI Bot is preparing to roll...';
                     rollBtn.disabled = true;
-                    // In online mode, only the Host executes AI bot turns so they don't double-fire!
                     if (state.playStyle === 'local' || state.isHost) {
                         clearTimeout(state.botTimer);
                         state.botTimer = setTimeout(() => triggerDiceRoll(), 680);
@@ -2445,7 +2474,6 @@
                 let progressHtml = '';
                 if (state.mode === 'ludo') {
                     const crowned = p.tokens.filter(t => t.step === 56).length;
-                    const active = p.tokens.filter(t => t.step >= 0 && t.step < 56).length;
                     progressHtml = `
                         <div class="flex items-center gap-1 mt-1">
                             ${p.tokens.map(t => `
@@ -2506,9 +2534,8 @@
             const senderName = me ? me.name : 'Player';
             const colorHex = me ? me.theme.hex : '#f59e0b';
 
-            if (state.playStyle === 'online' && state.roomCode && db) {
-                const roomRef = getRoomDocRef(state.roomCode);
-                await updateDoc(roomRef, {
+            if (state.playStyle === 'online' && state.roomCode && rtdb) {
+                await update(getRoomRef(state.roomCode), {
                     lastReaction: {
                         id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
                         emoji,
@@ -2601,7 +2628,6 @@
             }, 450);
         }
 
-        // Lightweight Confetti Particle System
         let confettiAnimId = null;
         function startConfetti() {
             const canvas = document.getElementById('confettiCanvas');
@@ -2663,6 +2689,17 @@
             initLobbyListeners();
             renderSetupRoster();
             setDiceOrientation(6);
+
+            // Auto-detect ?room=CODE in URL so shared GitHub Pages links jump straight to Online Join!
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const urlRoom = (params.get('room') || '').trim().toUpperCase();
+                if (urlRoom.length === 6) {
+                    switchPlayStyleTab('online');
+                    document.getElementById('joinRoomCodeInput').value = urlRoom;
+                    showToast(`Room code ${urlRoom} pre-filled! Tap Join Room.`);
+                }
+            } catch (_) {}
 
             document.getElementById('btnRollDice').addEventListener('click', triggerDiceRoll);
             document.getElementById('diceClickTarget').addEventListener('click', () => {
